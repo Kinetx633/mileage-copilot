@@ -342,7 +342,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='20 Dec 2026, 9.50pm';
+var APP_VER='20 Dec 2026, 10.10pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -467,7 +467,7 @@ function workingDays(from,to){
 function awayDays(){var n=0;for(var d=1;d<=daysIn(M.ym);d++){if(dayInfo(M.ym+'-'+pad(d)).t==='away')n++;}return n;}
 function gapDays(){
   var out=[],t=todayIso();
-  for(var d=1;d<=daysIn(M.ym);d++){var iso=M.ym+'-'+pad(d);if(iso>=t)break;if(iso<(P.since||'0000'))continue;if(dayInfo(iso).t==='d'&&!hasTrip(iso))out.push(iso);}
+  for(var d=1;d<=daysIn(M.ym);d++){var iso=M.ym+'-'+pad(d);if(iso>=t)break;if(iso<(P.since||'0000'))continue;if(dayInfo(iso).t==='d'&&!hasTrip(iso)&&!M.dismissed['gp'+iso])out.push(iso);}
   return out;
 }
 function odoStartEff(){
@@ -557,7 +557,7 @@ function sheetDay(iso){
   }
   var ab=P.absences.filter(function(a){return iso>=a.from&&iso<=a.to;});
   ab.forEach(function(a){h+='<button class="btn ghost block" data-act="editAbs" data-id="'+a.id+'">Change or remove this '+esc(a.type.toLowerCase())+' ('+rangeLabel(a.from,a.to)+')</button>';});
-  h+='<div class="row"><button class="btn grow" data-act="addTrip" data-d="'+iso+'">Add a trip</button><button class="btn ghost grow" data-act="absence" data-d="'+iso+'">Plan time away</button></div><button class="btn ghost block" data-act="close">Close</button>';
+  h+='<div class="row"><button class="btn grow" data-act="addTrip" data-d="'+iso+'">Add a trip</button><button class="btn ghost grow" data-act="absence" data-d="'+iso+'">Plan time away</button></div>'+(gap?'<button class="btn ghost block" data-act="noTrip" data-d="'+iso+'">No trip this day, nothing to log</button>':'')+'<button class="btn ghost block" data-act="close">Close</button>';
   openSheet(h);
 }
 function vAway(){
@@ -1509,6 +1509,7 @@ function act(a,d,el){
     var did=+d.id;removeEntry('receipts',did);closeSheet();commit();toast('Receipt deleted');
     fbStorage.ref('users/'+U.uid+'/receipts/cp_'+did+'.jpg').delete().catch(function(){});
   }
+  else if(a==='noTrip'){M.dismissed['gp'+d.d]=true;closeSheet();commit();toast('Marked: no trip that day');}
   else if(a==='keep'){M.dismissed[d.key]=true;commit();}
   else if(a==='noclaim'){M.receipts.forEach(function(r){if(r.id===+d.id)r.claim=false;});commit();toast('Left out of your claim');}
   else if(a==='pickVeh')sheetPickVeh(+d.id);

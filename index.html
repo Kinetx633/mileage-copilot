@@ -342,7 +342,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='20 Dec 2026, 9.45pm';
+var APP_VER='20 Dec 2026, 9.50pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -537,7 +537,7 @@ function vMonth(){
   ck.forEach(function(x){h+=checkHtml(x);});
   h+=vAway();
   h+='<section class="card"><h2>Month-end pack</h2><p class="small muted" style="margin:0 0 10px">Your mileage log, expenses sheet and receipt photos, on your company templates.</p><button class="btn block" data-act="tab" data-t="report">'+(ck.length?'See the pack':'Build the pack')+'</button></section>';
-  h+='<p class="sync" id="syncTxt">Online</p><p class="note" style="text-align:center">Version '+APP_VER+'</p>';
+  h+='<p class="sync" id="syncTxt">Online</p><button class="btn ghost block" data-act="signOut">Sign out'+(U&&U.email?' ('+esc(U.email)+')':'')+'</button><p class="note" style="text-align:center">Version '+APP_VER+'</p>';
   return h;
 }
 function sheetDay(iso){

@@ -362,7 +362,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='21 Dec 2026, 10.00pm';
+var APP_VER='21 Dec 2026, 10.40pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -1091,7 +1091,86 @@ function sheetSettings(){
   h+='<div class="lab">Regular monthly lines</div>';
   P.standing.forEach(function(s,i){h+='<div class="row"><div class="field grow"><label for="sl'+i+'">Name</label><input id="sl'+i+'" value="'+esc(s.label)+'"></div><button class="btn ghost sm" data-act="delStanding" data-i="'+i+'" aria-label="Remove '+esc(s.label)+'">Remove</button></div>';});
   h+='<button class="chipbtn" data-act="addStanding">Add a regular monthly line</button><p class="note">Amounts and on or off are set on the Report tab.</p>'
+    +'<div class="lab">Old records</div><button class="chipbtn" data-act="impOpen">Import old mileage logs</button><p class="note">Loads past months from a file Claude prepared for you. Months that already have trips are never changed.</p>'
     +'<p class="note">Signed in as '+esc(U.email)+'.</p><div class="row"><button class="btn ghost" data-act="signOut">Sign out</button><button class="btn grow" data-act="saveSettings">Done</button></div>';
+  openSheet(h);
+}
+/* ---------- import old mileage logs ---------- */
+var IMP=null;
+function dayNote(x){
+  var t=((x.a||'')+' '+(x.n||'')).toLowerCase();
+  if(x.b>0||x.p>0)return 'trip';
+  if(t.indexOf('annual leave')>-1)return 'hol';
+  if(t.indexOf('hospital')>-1)return 'oth';
+  if(t.indexOf('weekend')>-1)return 'we';
+  if(/easter|bank hol|v\.?o\.?r|home|office|none|no mileage/.test(t))return 'none';
+  return 'blank';
+}
+function importPlan(data){
+  var mv=mainVeh(),home=data.home||P.homePostcode||'Home',out=[],ms=data.months||[];
+  ms.forEach(function(m,i){
+    var tb=0,tp=0,hol=0,oth=0,none=0,trips=0;
+    m.days.forEach(function(x){tb+=x.b;tp+=x.p;var k=dayNote(x);if(x.b>0)trips++;if(x.p>0)trips++;if(k==='hol')hol++;if(k==='oth')oth++;if(k==='none')none++;});
+    var warn=[],ex=CACHE[m.ym],skip=!!(ex&&ex.trips&&ex.trips.length);
+    if(skip)warn.push('Already has trips in the app, so it is left alone.');
+    if(m.hdrBiz!==null&&Math.abs(m.hdrBiz-tb)>0.01)warn.push('The header total says '+m.hdrBiz+' business miles but the daily rows add up to '+tb+'. The daily rows are used.');
+    if(m.hdrPriv!==null&&m.hdrPriv!==undefined&&Math.abs(m.hdrPriv-tp)>0.01)warn.push('The header total says '+m.hdrPriv+' personal miles but the daily rows add up to '+tp+'. The daily rows are used.');
+    var end=Math.round((m.odoStart+tb+tp)*10)/10,nx=ms[i+1];
+    if(nx&&Math.abs(nx.odoStart-end)>0.5)warn.push('This month ends on '+end.toLocaleString('en-GB')+' but next month starts on '+nx.odoStart.toLocaleString('en-GB')+'. '+Math.abs(Math.round(nx.odoStart-end))+' miles are not accounted for. Both are kept as written.');
+    if(m.reg&&mv.reg&&String(m.reg).replace(/\s/g,'').toUpperCase()!==String(mv.reg).replace(/\s/g,'').toUpperCase())warn.push('Registration in the log is '+m.reg+' but your main vehicle is '+mv.reg+'.');
+    out.push({m:m,skip:skip,tb:tb,tp:tp,end:end,trips:trips,hol:hol,oth:oth,none:none,warn:warn,home:home});
+  });
+  return out;
+}
+function importApply(plan){
+  var mv=mainVeh(),n=0,nt=0;
+  plan.forEach(function(r){
+    if(r.skip)return;
+    var m=r.m,mm=CACHE[m.ym]||(CACHE[m.ym]=newMonth(m.ym));
+    mm.trips=mm.trips||[];mm.dismissed=mm.dismissed||{};mm.receipts=mm.receipts||[];mm.odos=mm.odos||{};
+    m.days.forEach(function(x){
+      var k=dayNote(x);
+      if(x.b>0){mm.trips.push({id:nid(),date:x.d,from:r.home,to:(x.a&&x.a!=='-'?x.a:'Customer visits'),visited:'',miles:x.b,purpose:'Other',kind:'b',vid:mv.id});nt++;}
+      if(x.p>0){mm.trips.push({id:nid(),date:x.d,from:r.home,to:'Personal journey',visited:'',miles:x.p,purpose:'Other',kind:'p',vid:mv.id});nt++;}
+      if(k==='none')mm.dismissed['gp'+x.d]=true;
+    });
+    if(mm.odoStart===''||mm.odoStart==null)mm.odoStart=m.odoStart;
+    touch(m.ym);n++;
+    var prevEnd=null;
+    ['hol','oth'].forEach(function(kk){
+      var ds=m.days.filter(function(x){return dayNote(x)===kk;}).map(function(x){return x.d;}).sort();
+      var type=kk==='hol'?'Holiday':'Other',i=0;
+      while(i<ds.length){
+        var a=ds[i],b=a;
+        while(i+1<ds.length&&gapOnlyWeekend(b,ds[i+1])){i++;b=ds[i];}
+        if(!P.absences.some(function(x){return x.type===type&&x.from<=b&&x.to>=a;}))P.absences.push({id:nid(),type:type,from:a,to:b});
+        i++;
+      }
+    });
+  });
+  return {months:n,trips:nt};
+}
+function gapOnlyWeekend(a,b){
+  var d=new Date(a+'T12:00:00');
+  for(var i=0;i<10;i++){d.setDate(d.getDate()+1);var iso=isoOf(d);if(iso===b)return true;var w=d.getDay();if(w!==0&&w!==6)return false;}
+  return false;
+}
+function sheetImport(){
+  var h='<h2>Import old mileage logs</h2>';
+  if(!IMP){
+    h+='<p class="small muted">Choose the file Claude prepared (mileage_import_2026-12-21.json). You will see a check list first. Nothing is saved until you press Import.</p>'
+      +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button><button class="btn grow" data-act="impPick">Choose the file</button></div>';
+  }else{
+    var ready=IMP.filter(function(r){return !r.skip;}).length;
+    h+='<p class="small muted">'+esc(IMP.src||'')+'. Your main vehicle is used for every trip. Each day becomes one business trip, and one personal trip where there is a personal figure.</p>';
+    IMP.forEach(function(r){
+      h+='<div class="item"><div class="l1"><b>'+mlabel(r.m.ym)+'</b><span class="amt">'+(r.skip?'Skipped':'Ready')+'</span></div>'
+        +'<div class="small muted">Business '+r.tb.toLocaleString('en-GB')+' mi · Personal '+r.tp.toLocaleString('en-GB')+' mi · '+r.trips+' trips'+(r.hol?' · '+r.hol+' leave day'+(r.hol>1?'s':''):'')+(r.oth?' · '+r.oth+' other time away':'')+'<br>Odometer '+r.m.odoStart.toLocaleString('en-GB')+' to '+r.end.toLocaleString('en-GB')+'</div>';
+      r.warn.forEach(function(w){h+='<div class="small" style="color:#b45309;margin-top:4px">&#9888; '+esc(w)+'</div>';});
+      h+='</div>';
+    });
+    h+='<div class="row"><button class="btn ghost" data-act="close">Cancel</button>'+(ready?'<button class="btn grow" data-act="impGo">Import '+ready+' month'+(ready>1?'s':'')+'</button>':'')+'</div>';
+  }
   openSheet(h);
 }
 function readSettings(){
@@ -1610,6 +1689,18 @@ function act(a,d,el){
   else if(a==='delAbs'){P.absences=P.absences.filter(function(x){return x.id!==+d.id;});closeSheet();commit();toast('Removed');}
   else if(a==='editAbs'){sheetAbsence(null,P.absences.filter(function(x){return x.id===+d.id;})[0]);}
   else if(a==='close')closeSheet();
+  else if(a==='impOpen'){IMP=null;sheetImport();}
+  else if(a==='impPick'){
+    var inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+    inp.onchange=function(){
+      var f=inp.files&&inp.files[0];if(!f)return;var rd=new FileReader();
+      rd.onload=function(){
+        try{var data=JSON.parse(rd.result);if(!data||data.kind!=='mileage-import'||!data.months)throw new Error('x');IMP=importPlan(data);IMP.src=data.source||'';sheetImport();}
+        catch(e){toast('That is not the import file. Choose mileage_import_2026-12-21.json.');}
+      };rd.readAsText(f);
+    };inp.click();
+  }
+  else if(a==='impGo'){var r=importApply(IMP);IMP=null;closeSheet();commit();toast('Imported '+r.trips+' trips in '+r.months+' month'+(r.months>1?'s':''));}
   else if(a==='addTrip')sheetTrip(d.d);
   else if(a==='editTrip')sheetTrip(null,null,d.id);
   else if(a==='journey'){var j=recentJourneys()[+d.i];if(j){$('tFrom').value=j.from;$('tTo').value=j.to;$('tMiles').value=j.miles;$('tPurpose').value=j.purpose;}}

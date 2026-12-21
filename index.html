@@ -342,7 +342,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='20 Dec 2026, 10.10pm';
+var APP_VER='21 Dec 2026, 7.20pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -542,7 +542,8 @@ function vMonth(){
 }
 function sheetDay(iso){
   var info=dayInfo(iso),ts=M.trips.filter(function(t){return t.date===iso;}).sort(function(a,b){return a.id-b.id;}),gap=gapDays().indexOf(iso)>-1;
-  var h='<h2>'+dlabel(iso)+'</h2>';
+  var dn=+iso.slice(8),dm=daysIn(M.ym),pv=dn>1?M.ym+'-'+pad(dn-1):'',nx=dn<dm?M.ym+'-'+pad(dn+1):'';
+  var h='<div class="row" style="margin-bottom:6px"><button class="btn ghost sm" data-act="day" data-d="'+pv+'"'+(pv?'':' disabled')+' aria-label="Previous day">‹ Previous</button><span class="grow"></span><button class="btn ghost sm" data-act="day" data-d="'+nx+'"'+(nx?'':' disabled')+' aria-label="Next day">Next ›</button></div><h2>'+dlabel(iso)+'</h2>';
   if(info.t==='x')h+='<p class="small muted" style="margin:0">Not a working day for you.</p>';
   else if(info.t==='away'||info.t==='office')h+='<p class="small" style="margin:0"><b>'+esc(info.type||info.l)+'</b> is booked for this day.</p>';
   else if(gap)h+='<div class="check" style="margin:0"><p><strong>No trips logged.</strong> Were you away, or did you forget a trip?</p></div>';

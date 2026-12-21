@@ -362,7 +362,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='21 Dec 2026, 10.40pm';
+var APP_VER='21 Dec 2026, 11.00pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -1101,9 +1101,9 @@ function dayNote(x){
   var t=((x.a||'')+' '+(x.n||'')).toLowerCase();
   if(x.b>0||x.p>0)return 'trip';
   if(t.indexOf('annual leave')>-1)return 'hol';
-  if(t.indexOf('hospital')>-1)return 'oth';
+  if(t.indexOf('hospital')>-1||t.indexOf('funeral')>-1)return 'oth';
   if(t.indexOf('weekend')>-1)return 'we';
-  if(/easter|bank hol|v\.?o\.?r|home|office|none|no mileage/.test(t))return 'none';
+  if(/easter|bank hol|v\.?o\.?r|vehicle off|other car|n\.a|home|office|none|no mileage/.test(t))return 'none';
   return 'blank';
 }
 function importPlan(data){
@@ -1158,7 +1158,7 @@ function gapOnlyWeekend(a,b){
 function sheetImport(){
   var h='<h2>Import old mileage logs</h2>';
   if(!IMP){
-    h+='<p class="small muted">Choose the file Claude prepared (mileage_import_2026-12-21.json). You will see a check list first. Nothing is saved until you press Import.</p>'
+    h+='<p class="small muted">Choose the file Claude prepared (mileage_import_2025-26_2026-12-21.json). You will see a check list first. Nothing is saved until you press Import.</p>'
       +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button><button class="btn grow" data-act="impPick">Choose the file</button></div>';
   }else{
     var ready=IMP.filter(function(r){return !r.skip;}).length;
@@ -1696,7 +1696,7 @@ function act(a,d,el){
       var f=inp.files&&inp.files[0];if(!f)return;var rd=new FileReader();
       rd.onload=function(){
         try{var data=JSON.parse(rd.result);if(!data||data.kind!=='mileage-import'||!data.months)throw new Error('x');IMP=importPlan(data);IMP.src=data.source||'';sheetImport();}
-        catch(e){toast('That is not the import file. Choose mileage_import_2026-12-21.json.');}
+        catch(e){toast('That is not the import file. Choose mileage_import_2025-26_2026-12-21.json.');}
       };rd.readAsText(f);
     };inp.click();
   }

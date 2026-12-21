@@ -269,6 +269,9 @@ button.c:active{filter:brightness(.95)}
 .logo{display:flex;align-items:center;gap:8px}.logo img{border-radius:7px;display:block;box-shadow:0 0 0 1.5px rgba(255,255,255,.7)}
 .hero .who{margin:0 0 4px;font-size:20px;font-weight:700;color:#fff;letter-spacing:.2px}
 @media (max-width:480px){.logo{font-size:15.5px;gap:6px}.logo img{width:24px;height:24px}.vchip .vn{max-width:64px}}
+
+.dt.yr th,.dt.yr td{padding:7px 6px;font-size:12.5px}.dt.yr td:first-child{white-space:nowrap}
+.dt.yr th,.dt.yr td{padding:7px 4px;font-size:12px}.dt.yr th{font-size:11.5px}
 </style>
 </head>
 <body>
@@ -342,13 +345,13 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='21 Dec 2026, 7.20pm';
+var APP_VER='21 Dec 2026, 8.30pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
 function nid(){nidc=(nidc+1)%10;return Date.now()*10+nidc;}
 function newSettings(){return {v:1,name:'',region:1,market:'',homePostcode:'',reg:'',engine:'',fuelType:'Petrol',vehicles:[{id:1,type:'company',name:'Company car',reg:''}],active:1,week:['d','d','d','d','d','x','x'],absences:[],standing:[{id:'home',label:'Home Use',amount:18,enabled:true}],ytdOpen:{},since:'',setup:false};}
-function newMonth(ym){return {ym:ym,trips:[],receipts:[],dismissed:{},odoStart:''};}
+function newMonth(ym){return {ym:ym,trips:[],receipts:[],dismissed:{},odoStart:'',odos:{}};}
 
 /* ---------- helpers ---------- */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -411,7 +414,7 @@ function fixSettings(){
 }
 function gotoMonth(ym){
   M=CACHE[ym]||(CACHE[ym]=newMonth(ym));
-  M.trips=M.trips||[];M.receipts=M.receipts||[];M.dismissed=M.dismissed||{};
+  M.trips=M.trips||[];M.receipts=M.receipts||[];M.dismissed=M.dismissed||{};M.odos=M.odos||{};
   SUB=null;render();loadSub();
 }
 function loadSub(){
@@ -470,11 +473,20 @@ function gapDays(){
   for(var d=1;d<=daysIn(M.ym);d++){var iso=M.ym+'-'+pad(d);if(iso>=t)break;if(iso<(P.since||'0000'))continue;if(dayInfo(iso).t==='d'&&!hasTrip(iso)&&!M.dismissed['gp'+iso])out.push(iso);}
   return out;
 }
+function mainVeh(){return vehById(P.mainId||P.vehicles[0].id);}
+function vehMiles(m,vid){var o={biz:0,per:0};(m.trips||[]).forEach(function(t){if(vehById(t.vid).id!==vid)return;if(t.kind==='b')o.biz+=t.miles;else o.per+=t.miles;});return o;}
+function usedVehicles(){
+  var main=mainVeh(),ids=[],has={};
+  M.trips.forEach(function(t){has[vehById(t.vid).id]=true;});
+  if(has[main.id]||!Object.keys(has).length)ids.push(main);
+  P.vehicles.forEach(function(v){if(v.id!==main.id&&has[v.id])ids.push(v);});
+  return ids;
+}
 function odoStartEff(){
   if(M.odoStart!==''&&M.odoStart!=null&&!isNaN(parseFloat(M.odoStart)))return parseFloat(M.odoStart);
   var prev=CACHE[addMonth(M.ym,-1)];
   if(prev&&prev.odoStart!==''&&prev.odoStart!=null&&!isNaN(parseFloat(prev.odoStart))){
-    var tot=prev.trips.reduce(function(s,t){return s+t.miles;},0);
+    var mv=mainVeh().id,tot=prev.trips.reduce(function(s,t){return vehById(t.vid).id===mv?s+t.miles:s;},0);
     return Math.round((parseFloat(prev.odoStart)+tot)*10)/10;
   }
   return null;
@@ -516,7 +528,7 @@ function vMonth(){
   h+=subBanner();
   h+='<section class="hero">'+(P.name?'<p class="who">'+esc(P.name)+'</p>':'')+'<p class="eyebrow">'+mlabel(M.ym)+(priced()?' claim so far':' expenses so far')+'</p><p class="big num">'+gbp(priced()?c.total:c.exp)+'</p>'
     +'<p class="sub">'+mi(c.biz)+' business miles · '+mi(c.per)+' personal'+(priced()?' · '+gbp(c.claim)+' mileage':'')+' · '+gbp(c.exp)+' expenses</p>'
-    +'<span class="rate num">'+esc(av.name)+': '+(c.rate>0?Math.round(c.rate*100)+'p a mile now':'no mileage rate')+'</span></section>';
+    +'<span class="rate num">'+esc(av.name)+': '+(c.rate>0?Math.round(c.rate*100)+'p a mile now':((av.type==='company'||av.type==='hire')?'covered by your allowance, no mileage claim':'no mileage rate'))+'</span></section>';
   var fz=M.receipts.filter(function(r){return r.cat==='Fuel';}),ft=0,fl=0;fz.forEach(function(r){ft+=r.amount;fl+=(r.litres||0);});
   var xs=M.receipts.filter(function(r){return r.cat!=='Fuel';}),sst=SUB?({submitted:'Sent to manager',approved:'Approved',returned:'Sent back to you'}[SUB.status]||'Not sent'):'Not sent yet';
   function tile(t,ic,name,line,cls){return '<button class="tile'+(cls?' '+cls:'')+'" data-act="tab" data-t="'+t+'">'+ico(ic)+'<b>'+name+'</b><span>'+line+'</span></button>';}
@@ -536,6 +548,7 @@ function vMonth(){
   if(!ck.length)h+='<div class="ok">All clear. Your month pack is ready to build.</div>';
   ck.forEach(function(x){h+=checkHtml(x);});
   h+=vAway();
+  h+='<section class="card"><h2>Year-end report</h2><p class="small muted" style="margin:0 0 10px">Business and personal miles and expenses for the tax year, month by month, for your accountant.</p><button class="btn ghost block" data-act="tab" data-t="year">Open the year-end report</button></section>';
   h+='<section class="card"><h2>Month-end pack</h2><p class="small muted" style="margin:0 0 10px">Your mileage log, expenses sheet and receipt photos, on your company templates.</p><button class="btn block" data-act="tab" data-t="report">'+(ck.length?'See the pack':'Build the pack')+'</button></section>';
   h+='<p class="sync" id="syncTxt">Online</p><button class="btn ghost block" data-act="signOut">Sign out'+(U&&U.email?' ('+esc(U.email)+')':'')+'</button><p class="note" style="text-align:center">Version '+APP_VER+'</p>';
   return h;
@@ -753,8 +766,14 @@ function vReport(){
   var oe=odoStartEff();
   h+='</div><div class="lines" style="margin-top:10px"><div class="ln"><span>Business miles</span><b class="num">'+mi(c.biz)+'</b></div><div class="ln"><span>Personal miles</span><b class="num">'+mi(c.per)+'</b></div>'
     +'<div class="ln"><span>Days away, bank holidays and office days</span><b class="num">'+awayDays()+'</b></div>'
-    +'<div class="ln"><span>Odometer, start of month</span><span class="row"><b class="num">'+(oe===null?'not set':mi(oe))+'</b><button class="btn ghost sm" data-act="odo">'+(oe===null?'Add':'Change')+'</button></span></div>'
-    +(oe!==null?'<div class="ln"><span>Odometer, end of month</span><b class="num">'+mi(oe+c.biz+c.per)+'</b></div>':'')+'</div></section>';
+    +'<div class="ln"><span>Odometer, '+esc(mainVeh().name)+', start of month</span><span class="row"><b class="num">'+(oe===null?'not set':mi(oe))+'</b><button class="btn ghost sm" data-act="odo">'+(oe===null?'Add':'Change')+'</button></span></div>'
+    +(oe!==null?'<div class="ln"><span>Odometer, '+esc(mainVeh().name)+', end of month</span><b class="num">'+mi(oe+vehMiles(M,mainVeh().id).biz+vehMiles(M,mainVeh().id).per)+'</b></div>':'');
+  usedVehicles().forEach(function(v){
+    if(v.id===mainVeh().id)return;
+    var vm=vehMiles(M,v.id),os=M.odos&&M.odos[v.id];
+    h+='<div class="ln"><span>'+esc(v.name)+'<br><span class="small muted">'+mi(vm.biz)+' business, '+mi(vm.per)+' personal. Gets its own mileage log.</span></span><span class="row"><b class="num">'+(os==null||os===''?'no odometer':mi(os))+'</b><button class="btn ghost sm" data-act="odo" data-id="'+v.id+'">'+(os==null||os===''?'Add (optional)':'Change')+'</button></span></div>';
+  });
+  h+='</div></section>';
   h+='<section class="card"><h2>Expenses sheet</h2><div class="lines">';
   P.vehicles.forEach(function(x){var bv=c.byVeh[x.id];if(bv&&bv.miles>0&&otherRate(x.type)+(x.type==='car'?1:0)>0)h+='<div class="ln"><span>Mileage, '+esc(x.name)+'<br><span class="small muted">'+mi(bv.miles)+' miles</span></span><b class="num">'+gbp(bv.amt)+'</b></div>';});
   M.receipts.forEach(function(r){if(counts(r))h+='<div class="ln"><span>'+esc(r.cat)+'<br><span class="small muted">'+dlabel(r.date)+', '+esc(r.supplier)+(r.desc?' · '+esc(r.desc):'')+'</span></span><b class="num">'+gbp(r.amount)+'</b></div>';});
@@ -847,12 +866,57 @@ function decide(id,status,note){
 }
 
 /* ---------- render ---------- */
+
+function yearData(ty){
+  var saved=M,rows=[],ex=[],fu=[],VT={},T={biz:0,per:0,exp:0,claim:0,fuel:0,lit:0},s=ty+'-04-06',e=(ty+1)+'-04-05';
+  function tripsIn(m,pred){var o={biz:0,per:0};(m.trips||[]).forEach(function(t){if(!pred(t.date))return;if(t.kind==='b')o.biz+=t.miles;else o.per+=t.miles;});return o;}
+  for(var i=0;i<13;i++){
+    var ym=addMonth(ty+'-04',i),m=CACHE[ym],last=(i===12);
+    var r={ym:ym,label:last?'1-5 Apr '+String(ty+1).slice(2):MONTH_NAMES[+ym.slice(5)-1].slice(0,3)+' '+ym.slice(2,4),has:false,biz:0,per:0,exp:0,claim:0,fuel:0,lit:0};
+    if(m){
+      m.trips=m.trips||[];m.receipts=m.receipts||[];m.dismissed=m.dismissed||{};
+      var pred=last?function(d){return d<=e;}:(i===0?function(d){return d>=s;}:function(){return true;});
+      var o=tripsIn(m,pred);r.biz=o.biz;r.per=o.per;
+      m.trips.forEach(function(t){if(!pred(t.date))return;var vv=vehById(t.vid),q=VT[vv.id]=VT[vv.id]||{name:vv.name,reg:vv.reg||'',biz:0,per:0};if(t.kind==='b')q.biz+=t.miles;else q.per+=t.miles;});
+      if(o.biz||o.per)r.has=true;
+      if(!last&&(m.receipts.length||m.trips.length)){
+        M=m;var c=calc();M=saved;
+        r.exp=c.exp;r.claim=c.claim;r.has=true;
+        m.receipts.forEach(function(x){
+          if(x.cat==='Fuel'){r.fuel+=x.amount;r.lit+=(x.litres||0);fu.push(x);}
+          else if(counts(x))ex.push(x);
+        });
+      }
+    }
+    if(last&&!r.has)continue;
+    T.biz+=r.biz;T.per+=r.per;T.exp+=r.exp;T.claim+=r.claim;T.fuel+=r.fuel;T.lit+=r.lit;
+    rows.push(r);
+  }
+  M=saved;
+  return {ty:ty,rows:rows,T:T,ex:ex,fu:fu,VT:VT};
+}
+function vYear(){
+  var ty=VIEW.ty||tyOf(todayIso()),D=yearData(ty),showClaim=priced()&&D.T.claim>0;
+  var h='<button class="btn ghost sm" data-act="tab" data-t="month">‹ Home</button>';
+  h+='<div class="mbar"><button data-act="yearNav" data-n="-1" aria-label="Previous tax year">‹</button><b>Tax year '+ty+'/'+String(ty+1).slice(2)+'</b><button data-act="yearNav" data-n="1" aria-label="Next tax year">›</button></div>';
+  h+='<section class="card"><h2>Year-end report</h2><p class="small muted" style="margin:0 0 10px">6 April '+ty+' to 5 April '+(ty+1)+'. Miles are counted by the date of each trip. Expenses are counted by calendar month. Business and personal are in miles.</p>';
+  h+='<div class="dt-wrap"><table class="dt yr"><thead><tr><th>Month</th><th class="n">Business</th><th class="n">Personal</th><th class="n">Expenses</th>'+(showClaim?'<th class="n">Claim</th>':'')+'<th class="n">Fuel card</th></tr></thead><tbody>';
+  D.rows.forEach(function(r){
+    h+='<tr'+(r.has?'':' class="mute"')+'><td>'+r.label+'</td><td class="n">'+(r.has?mi(r.biz):'–')+'</td><td class="n">'+(r.has?mi(r.per):'–')+'</td><td class="n">'+(r.has&&r.exp?gbp(r.exp):'–')+'</td>'+(showClaim?'<td class="n">'+(r.claim?gbp(r.claim):'–')+'</td>':'')+'<td class="n">'+(r.fuel?gbp(r.fuel):'–')+'</td></tr>';
+  });
+  h+='</tbody><tfoot><tr><td>Total</td><td class="n">'+mi(D.T.biz)+'</td><td class="n">'+mi(D.T.per)+'</td><td class="n">'+gbp(D.T.exp)+'</td>'+(showClaim?'<td class="n">'+gbp(D.T.claim)+'</td>':'')+'<td class="n">'+gbp(D.T.fuel)+'</td></tr></tfoot></table></div>';
+  var vk=Object.keys(D.VT);
+  if(vk.length>1){h+='<h2 class="day" style="margin:14px 0 6px">By vehicle</h2><div class="lines">';vk.forEach(function(k){var q=D.VT[k];h+='<div class="ln"><span>'+esc(q.name)+(q.reg?'<br><span class="small muted">'+esc(q.reg)+'</span>':'')+'</span><span class="num" style="text-align:right">'+mi(q.biz)+' business<br>'+mi(q.per)+' personal</span></div>';});h+='</div>';}
+  h+='<p class="note" style="margin:10px 0 0">Total miles '+mi(D.T.biz+D.T.per)+'. Fuel on the company card: '+mi(D.T.lit)+' litres, not claimed back.'+(priced()?'':' No mileage is claimed for a company car.')+'</p>';
+  h+='<button class="btn block" data-act="yearXls" style="margin-top:12px">Download as Excel</button></section>';
+  return h;
+}
 function render(){
   if(!U||!P||!M)return;
   if(rc&&rc.kind&&$('rcSup')&&!rc.noSync)syncRc();
   if(rc)rc.noSync=false;
   var m=$('main'),st=m.scrollTop,key=(VIEW.mode||VIEW.tab);
-  m.innerHTML=VIEW.mode==='mgr'?vMgr():({month:vMonth,trips:vTrips,receipts:vReceipts,fuel:vFuel,report:vReport,review:vReview})[VIEW.tab]();
+  m.innerHTML=VIEW.mode==='mgr'?vMgr():({month:vMonth,trips:vTrips,receipts:vReceipts,fuel:vFuel,report:vReport,review:vReview,year:vYear})[VIEW.tab]();
   m.scrollTop=(render.last===key)?st:0;render.last=key;
   if($('rcCatSel'))catUI($('rcCatSel').value);
   var n=checks().length,T=[['month','Home'],['trips','Trips'],['receipts','Expenses'],['fuel','Fuel'],['report','Report'],['review','Month-end review','desk']],t='';
@@ -958,6 +1022,7 @@ function sheetVehicle(id){
     +'<div class="field"><label for="vName">Name</label><input id="vName" value="'+esc(x.name)+'" placeholder="For example, Hire Ford Focus"></div>'
     +'<div class="row"><div class="field grow"><label for="vReg">Registration</label><input id="vReg" value="'+esc(x.reg||'')+'" autocapitalize="characters"></div><div class="field grow"><label for="vEng">Engine size, cc</label><input id="vEng" inputmode="numeric" value="'+esc(x.engine||'')+'"></div></div>'
     +'<div class="field"><label for="vFuel">Fuel</label><select id="vFuel">'+fuelOpts(x.fuelType||'Petrol')+'</select></div>'
+    +'<label class="row small" style="min-height:44px"><input type="checkbox" id="vMain"'+((!isNew&&x.id===mainVeh().id)?' checked':'')+' style="width:22px;height:22px"> <span>Main vehicle: the one I normally log, with an odometer. Other vehicles only log the miles used.</span></label>'
     +'<p class="err" id="vErr" role="alert"></p>'
     +'<div class="row"><button class="btn ghost" data-act="settings">Back</button>'+((isNew||P.vehicles.length<2)?'':'<button class="btn ghost" data-act="delVeh" data-id="'+x.id+'">Remove</button>')+'<button class="btn grow" data-act="saveVeh" data-id="'+(isNew?'':x.id)+'">Save</button></div>');
   $('vNote').textContent=VEH[x.type].note;
@@ -1018,11 +1083,11 @@ function sheetAbsence(date,ab){
   updAbs();
 }
 function updAbs(){var f=$('aFrom').value,t=$('aTo').value,e=$('aCount');if(!f||!t||t<f){e.textContent='';return;}var n=workingDays(f,t);e.textContent=n+' working day'+(n===1?'':'s')+' covered';}
-function sheetOdo(){
-  var oe=odoStartEff();
-  openSheet('<h2>Odometer at the start of '+mlabel(M.ym)+'</h2><p class="small muted" style="margin:0">The reading on the dashboard on the first day of the month. Next month starts from this month\'s end by itself.</p>'
+function sheetOdo(vid){
+  var main=mainVeh(),sec=vid&&vid!==main.id,v=sec?vehById(vid):main,oe=sec?((M.odos&&M.odos[v.id]!=null&&M.odos[v.id]!=='')?M.odos[v.id]:null):odoStartEff();
+  openSheet('<h2>'+(sec?esc(v.name)+', odometer (optional)':'Odometer at the start of '+mlabel(M.ym))+'</h2><p class="small muted" style="margin:0">'+(sec?'You only need this if you want the reading on this vehicle\'s mileage log. Leave it empty to log the miles used and no odometer.':'The reading on the dashboard on the first day of the month. Next month starts from this month\'s end by itself.')+'</p>'
     +'<div class="field"><label for="odoIn">Miles on the clock</label><input id="odoIn" type="number" inputmode="decimal" min="0" value="'+(oe===null?'':oe)+'"></div>'
-    +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button><button class="btn grow" data-act="saveOdo">Save</button></div>');
+    +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button><button class="btn grow" data-act="saveOdo" data-id="'+(sec?v.id:'')+'">Save</button></div>');
 }
 
 /* ---------- photos ---------- */
@@ -1137,10 +1202,10 @@ function saveBlob(buf,fname,type){
   var url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fname;document.body.appendChild(a);a.click();document.body.removeChild(a);
   setTimeout(function(){URL.revokeObjectURL(url);},4000);
 }
-function legacyData(){
-  var ym=M.ym,y=+ym.slice(0,4),mo=+ym.slice(5)-1,mileage=[],used={};
+function legacyData(veh){
+  var main=mainVeh(),V=veh||main,isMain=V.id===main.id,ym=M.ym,y=+ym.slice(0,4),mo=+ym.slice(5)-1,mileage=[],used={};
   var byDate={};
-  M.trips.slice().sort(function(a,b){return a.id-b.id;}).forEach(function(t){(byDate[t.date]=byDate[t.date]||[]).push(t);});
+  M.trips.filter(function(t){return vehById(t.vid).id===V.id;}).sort(function(a,b){return a.id-b.id;}).forEach(function(t){(byDate[t.date]=byDate[t.date]||[]).push(t);});
   function homeFix(x){return (x==='Home'&&P.homePostcode)?P.homePostcode:x;}
   Object.keys(byDate).sort().forEach(function(date){
     var ts=byDate[date],regs=[],visited=[],biz=0,pers=0;
@@ -1152,7 +1217,7 @@ function legacyData(){
     });
     mileage.push({date:date,office:'N',start:homeFix(ts[0].from).toUpperCase(),end:homeFix(ts[ts.length-1].to).toUpperCase(),postcodes:visited.join(' / '),biz:Math.round(biz*10)/10,pers:Math.round(pers*10)/10,vehicle:regs.join(' / '),notes:''});
   });
-  for(var d=1;d<=daysIn(ym);d++){
+  for(var d=1;isMain&&d<=daysIn(ym);d++){
     var iso=ym+'-'+pad(d),dow=new Date(iso+'T12:00:00').getDay();
     if(dow===0||dow===6||hasTrip(iso))continue;
     var info=dayInfo(iso);
@@ -1160,10 +1225,11 @@ function legacyData(){
     else if(info.t==='office')mileage.push({date:iso,office:'Y',start:'',end:'',postcodes:'',biz:0,pers:0,vehicle:'',notes:'Office'});
     else if(info.t==='x')mileage.push({date:iso,office:'N',start:'',end:'',postcodes:'',biz:0,pers:0,vehicle:'',notes:'Not working'});
   }
-  var uv=Object.keys(used).map(function(k){return used[k];});if(!uv.length)uv=[actV()];
+  var uv=[V];
   function uniq(k){return uv.map(function(v){return v[k];}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;}).join(' / ');}
-  var oe=odoStartEff();
+  var oe=isMain?odoStartEff():((M.odos&&M.odos[V.id]!=null&&M.odos[V.id]!=='')?M.odos[V.id]:null);
   return {
+    secondary:!isMain,vehName:V.name,vehReg:V.reg||'',
     meta:{name:P.name,region:P.region,month:MONTH_NAMES[mo],year:y},
     vu:{reg:uniq('reg'),engine:uniq('engine'),fuelType:uniq('fuelType')},
     mileage:mileage,
@@ -1296,7 +1362,9 @@ async function buildMileageReportBuffer(data, range){
   ws.getCell('B4').value = vu.reg;
   ws.getCell('E4').value = vu.fuelType;
   ws.getCell('H4').value = vu.engine;
-  ws.getCell('E46').value = parseFloat(data.odo.start) || 0;
+  var noOdo = data.secondary && (data.odo.start === '' || data.odo.start == null);
+  ws.getCell('E46').value = noOdo ? 'Not recorded' : (parseFloat(data.odo.start) || 0);
+  if(noOdo) ws.getCell('E50').value = 'Not recorded';
 
   // Clear values for the whole data range first (never touch H — formula column).
   for(let r = MILEAGE_FIRST_ROW; r <= MILEAGE_LAST_ROW; r++){
@@ -1381,7 +1449,7 @@ async function buildMileageReportBuffer(data, range){
       // Weekday with nothing logged at all — still gets a full row.
       ws.getCell('B'+row).value = '-';
       ws.getCell('C'+row).value = '-';
-      ws.getCell('D'+row).value = '-';
+      ws.getCell('D'+row).value = data.secondary ? 'Not used' : '-';
       ws.getCell('E'+row).value = '-';
       ws.getCell('F'+row).value = 0;
       ws.getCell('G'+row).value = 0;
@@ -1389,30 +1457,78 @@ async function buildMileageReportBuffer(data, range){
   }
 
   var outBuf = await workbook.xlsx.writeBuffer();
-  var fname = `mileage_log_${(data.meta.name||'bdm').replace(/\s+/g,'_')}_${monthName}_${year}.xlsx`;
+  var vsuf = data.secondary ? '_' + String(data.vehReg || data.vehName || 'vehicle').replace(/[^A-Za-z0-9]+/g,'_') : '';
+  var fname = `mileage_log_${(data.meta.name||'bdm').replace(/\s+/g,'_')}_${monthName}_${year}${vsuf}.xlsx`;
   return { buffer: outBuf, overflow, fname };
 }
 
 
+function mileageFiles(){
+  return Promise.all(usedVehicles().map(function(v){return buildMileageReportBuffer(legacyData(v),null);}));
+}
 function exportOne(kind){
   if(typeof ExcelJS==='undefined'){toast('The Excel library did not load. Check your signal.');return;}
   toast('Building the file…');
-  var data=legacyData(),p=kind==='m'?buildMileageReportBuffer(data,null):buildExpenseReportBuffer(data,null);
+  if(kind==='m'&&usedVehicles().length>1&&typeof JSZip!=='undefined'){
+    mileageFiles().then(function(rs){var z=new JSZip();rs.forEach(function(r){z.file(r.fname,r.buffer);});return z.generateAsync({type:'blob'});}).then(function(b){
+      saveBlob(b,'mileage_logs_'+(P.name||'user').replace(/\s+/g,'_')+'_'+MONTH_NAMES[+M.ym.slice(5)-1]+'_'+M.ym.slice(0,4)+'.zip','application/zip');toast('Downloaded: one mileage log for each vehicle');
+    },function(e){console.error(e);toast('Could not build it: '+e.message);});
+    return;
+  }
+  var data=legacyData(),p=kind==='m'?buildMileageReportBuffer(legacyData(usedVehicles()[0]),null):buildExpenseReportBuffer(data,null);
   p.then(function(r){saveBlob(r.buffer,r.fname);toast(r.overflow?'Downloaded, but there were more rows than the template holds. Tell Mick.':'Downloaded');},function(e){console.error(e);toast('Could not build it: '+e.message);});
+}
+
+function yearExcel(){
+  if(typeof ExcelJS==='undefined'){toast('The Excel library did not load. Check your signal.');return;}
+  var ty=VIEW.ty||tyOf(todayIso()),D=yearData(ty),pr=priced()&&D.T.claim>0,tyl=ty+'/'+String(ty+1).slice(2);
+  var wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Year summary'),B={bold:true};
+  ws.getCell('A1').value='Year-end mileage and expenses, tax year '+tyl;ws.getCell('A1').font={bold:true,size:14};
+  ws.getCell('A2').value=(P.name||'')+'   6 April '+ty+' to 5 April '+(ty+1);
+  var hasCo=P.vehicles.some(function(v){return v.type==='company'||v.type==='hire';});
+  if(hasCo)ws.getCell('A3').value='Company car: covered by the company car allowance. Fuel is on the company fuel card. No mileage is claimed from the company.';
+  var hdr=['Month','Business miles','Personal miles','Expenses claimed (£)'];if(pr)hdr.push('Mileage claim (£)');hdr.push('Fuel on company card (£)','Fuel litres');
+  var hr=ws.getRow(5);hdr.forEach(function(x,i){var c=hr.getCell(i+1);c.value=x;c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1450FF'}};});
+  var r0=6;
+  D.rows.forEach(function(r,i){
+    var row=ws.getRow(r0+i),v=[r.label,r.has?r.biz:'',r.has?r.per:'',r.exp||''];if(pr)v.push(r.claim||'');v.push(r.fuel||'',r.lit||'');
+    v.forEach(function(x,j){row.getCell(j+1).value=x;});
+  });
+  var tr=r0+D.rows.length,last=tr-1,cols='ABCDEFG'.split('');
+  var trow=ws.getRow(tr);trow.getCell(1).value='Total';trow.font=B;
+  for(var j=2;j<=hdr.length;j++){var L=cols[j-1];trow.getCell(j).value={formula:'SUM('+L+r0+':'+L+last+')'};}
+  for(var j2=2;j2<=hdr.length;j2++){ws.getColumn(j2).numFmt=(hdr[j2-1].indexOf('(£)')>-1)?'£#,##0.00':'#,##0.0';}
+  ws.getColumn(1).width=18;for(var k=2;k<=hdr.length;k++)ws.getColumn(k).width=22;
+  ws.getCell('A'+(tr+2)).value='Miles are counted by the date of each trip. Expenses are counted by calendar month.';
+  var vk=Object.keys(D.VT);
+  if(vk.length>1){var br=tr+4;ws.getCell('A'+br).value='By vehicle';ws.getCell('A'+br).font=B;ws.getCell('B'+br).value='Business miles';ws.getCell('C'+br).value='Personal miles';ws.getCell('B'+br).font=B;ws.getCell('C'+br).font=B;
+    vk.forEach(function(k,i){var q=D.VT[k];ws.getCell('A'+(br+1+i)).value=q.name+(q.reg?' ('+q.reg+')':'');ws.getCell('B'+(br+1+i)).value=q.biz;ws.getCell('C'+(br+1+i)).value=q.per;});}
+  var we=wb.addWorksheet('Expenses'),eh=['Date','Supplier','Category','Amount (£)','Receipt photo'];
+  eh.forEach(function(x,i){var c=we.getRow(1).getCell(i+1);c.value=x;c.font=B;});
+  D.ex.sort(function(a,b){return a.date<b.date?-1:1;}).forEach(function(x,i){var r=we.getRow(i+2);r.getCell(1).value=x.date;r.getCell(2).value=x.supplier;r.getCell(3).value=x.cat;r.getCell(4).value=x.amount;r.getCell(4).numFmt='£#,##0.00';r.getCell(5).value=(x.photo||x.url)?'Yes':'No';});
+  [14,34,16,14,14].forEach(function(w,i){we.getColumn(i+1).width=w;});
+  var wf=wb.addWorksheet('Fuel card'),fh=['Date','Supplier','Receipt no.','Litres','Amount (£)'];
+  fh.forEach(function(x,i){var c=wf.getRow(1).getCell(i+1);c.value=x;c.font=B;});
+  D.fu.sort(function(a,b){return a.date<b.date?-1:1;}).forEach(function(x,i){var r=wf.getRow(i+2);r.getCell(1).value=x.date;r.getCell(2).value=x.supplier;r.getCell(3).value=x.invoice||'';r.getCell(4).value=x.litres||'';r.getCell(5).value=x.amount;r.getCell(5).numFmt='£#,##0.00';});
+  [14,34,16,10,14].forEach(function(w,i){wf.getColumn(i+1).width=w;});
+  return wb.xlsx.writeBuffer().then(function(buf){
+    saveBlob(buf,'year_end_'+(P.name||'user').replace(/\s+/g,'_')+'_tax_year_'+ty+'-'+String(ty+1).slice(2)+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    toast('Year-end report downloaded');
+  },function(e){console.error(e);toast('Could not build the report');});
 }
 function exportPack(){
   if(typeof ExcelJS==='undefined'||typeof JSZip==='undefined'){toast('The Excel or zip library did not load. Check your signal.');return;}
   toast('Building the month pack…');
   var data=legacyData(),zip=new JSZip(),fails=0,n=0;
-  Promise.all([buildExpenseReportBuffer(data,null),buildMileageReportBuffer(data,null)]).then(function(rs){
-    zip.file(rs[0].fname,rs[0].buffer);zip.file(rs[1].fname,rs[1].buffer);
+  Promise.all([buildExpenseReportBuffer(data,null),mileageFiles()]).then(function(rs0){
+    var rs=[rs0[0]].concat(rs0[1]);rs.forEach(function(r){zip.file(r.fname,r.buffer);});
     var folder=zip.folder('receipts'),withPics=M.receipts.filter(function(r){return r.url&&r.claim!==false;}),chain=Promise.resolve();
     withPics.forEach(function(r){
       chain=chain.then(function(){return fetch(r.url).then(function(x){if(!x.ok)throw new Error(x.status);return x.blob();}).then(function(b){folder.file(r.date+'_'+r.cat.replace(/[^A-Za-z]/g,'')+'_'+r.id+'.jpg',b);n++;},function(e){fails++;console.error('Receipt fetch failed',r.id,e);});});
     });
     return chain.then(function(){return zip.generateAsync({type:'blob'});}).then(function(b){
       saveBlob(b,'month_pack_'+(P.name||'user').replace(/\s+/g,'_')+'_'+MONTH_NAMES[+M.ym.slice(5)-1]+'_'+M.ym.slice(0,4)+'.zip','application/zip');
-      toast('Month pack downloaded: both reports and '+n+' receipt'+(n===1?'':'s')+(fails?'. '+fails+' receipt photo'+(fails===1?'':'s')+' could not be fetched.':'.'));
+      toast('Month pack downloaded: '+(usedVehicles().length>1?'the expenses report and '+usedVehicles().length+' mileage logs':'both reports')+' and '+n+' receipt'+(n===1?'':'s')+(fails?'. '+fails+' receipt photo'+(fails===1?'':'s')+' could not be fetched.':'.'));
     });
   }).catch(function(e){console.error(e);toast('Could not build the pack: '+e.message);});
 }
@@ -1511,6 +1627,8 @@ function act(a,d,el){
     fbStorage.ref('users/'+U.uid+'/receipts/cp_'+did+'.jpg').delete().catch(function(){});
   }
   else if(a==='noTrip'){M.dismissed['gp'+d.d]=true;closeSheet();commit();toast('Marked: no trip that day');}
+  else if(a==='yearNav'){VIEW.ty=(VIEW.ty||tyOf(todayIso()))+(+d.n);render();}
+  else if(a==='yearXls')yearExcel();
   else if(a==='keep'){M.dismissed[d.key]=true;commit();}
   else if(a==='noclaim'){M.receipts.forEach(function(r){if(r.id===+d.id)r.claim=false;});commit();toast('Left out of your claim');}
   else if(a==='pickVeh')sheetPickVeh(+d.id);
@@ -1523,6 +1641,7 @@ function act(a,d,el){
     var rec3={type:$('vType').value,name:vn,reg:$('vReg').value.trim().toUpperCase(),engine:$('vEng').value.trim(),fuelType:$('vFuel').value};
     if(d.id){P.vehicles.forEach(function(x){if(x.id===+d.id){Object.keys(rec3).forEach(function(k){x[k]=rec3[k];});}});}
     else{rec3.id=nid();P.vehicles.push(rec3);P.active=rec3.id;}
+    if($('vMain')&&$('vMain').checked)P.mainId=d.id?+d.id:rec3.id;
     commit();sheetSettings();
   }
   else if(a==='delVeh'){
@@ -1541,8 +1660,10 @@ function act(a,d,el){
     placeEntry('receipts',{id:nid(),date:$('tlDate').value||todayIso(),supplier:ts,amount:ta,cat:'Tolls and charges',desc:'',noreceipt:false,claim:!tp,vid:($('tlVeh')?+$('tlVeh').value:P.active),litres:0,invoice:'',photo:false,url:''},null);
     closeSheet();VIEW.tab='receipts';commit();toast(tp?'Saved as not claimed':'Toll saved');
   }
-  else if(a==='odo')sheetOdo();
-  else if(a==='saveOdo'){var ov=parseFloat($('odoIn').value);if(ov>=0){M.odoStart=ov;closeSheet();commit();toast('Saved');}else toast('Add the reading from the dashboard');}
+  else if(a==='odo')sheetOdo(d.id?+d.id:null);
+  else if(a==='saveOdo'){var ov=parseFloat($('odoIn').value);
+    if(d.id){M.odos=M.odos||{};if(ov>=0)M.odos[+d.id]=ov;else delete M.odos[+d.id];closeSheet();commit();toast('Saved');}
+    else if(ov>=0){M.odoStart=ov;closeSheet();commit();toast('Saved');}else toast('Add the reading from the dashboard');}
   else if(a==='pack')exportPack();
   else if(a==='xlsMileage')exportOne('m');
   else if(a==='xlsExpense')exportOne('e');

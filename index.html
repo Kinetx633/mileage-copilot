@@ -362,11 +362,23 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='21 Dec 2026, 11.00pm';
+var APP_VER='21 Dec 2026, 11.20pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
-function nid(){nidc=(nidc+1)%10;return Date.now()*10+nidc;}
+var lastNid=0;
+function nid(){var v=Date.now()*10;if(v<=lastNid)v=lastNid+1;lastNid=v;return v;}
+function dedupeIds(){
+  var seen={},mx=0,fixed=0;
+  Object.keys(CACHE).sort().forEach(function(k){['trips','receipts'].forEach(function(l){(CACHE[k][l]||[]).forEach(function(x){if(x.id>mx)mx=x.id;});});});
+  if(mx>lastNid)lastNid=mx;
+  Object.keys(CACHE).sort().forEach(function(k){['trips','receipts'].forEach(function(l){(CACHE[k][l]||[]).forEach(function(x){
+    var key=l+':'+x.id;
+    if(seen[key]){var old=x.id;x.id=nid();fixed++;touch(k);if(l==='receipts'&&photos[old]){photos[x.id]=photos[old];}}
+    else seen[key]=1;
+  });});});
+  return fixed;
+}
 function newSettings(){return {v:1,name:'',region:1,market:'',homePostcode:'',reg:'',engine:'',fuelType:'Petrol',vehicles:[{id:1,type:'company',name:'My car',reg:''}],active:1,week:['d','d','d','d','d','x','x'],absences:[],standing:[{id:'home',label:'Home Use',amount:18,enabled:true}],ytdOpen:{},since:'',setup:false};}
 function newMonth(ym){return {ym:ym,trips:[],receipts:[],dismissed:{},odoStart:'',odos:{}};}
 
@@ -430,6 +442,7 @@ function fixSettings(){
   if(!P.active||!P.vehicles.some(function(v){return v.id===P.active;}))P.active=P.vehicles[0].id;
 }
 function gotoMonth(ym){
+  if(dedupeIds())saveSoon();
   M=CACHE[ym]||(CACHE[ym]=newMonth(ym));
   M.trips=M.trips||[];M.receipts=M.receipts||[];M.dismissed=M.dismissed||{};M.odos=M.odos||{};
   SUB=null;render();loadSub();

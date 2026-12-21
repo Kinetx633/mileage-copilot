@@ -289,6 +289,32 @@ body{font-feature-settings:'cv11','ss03';letter-spacing:-.005em}
 .mstrip button.on.has i,.mstrip button.on i{background:#fff}
 .thism{margin:6px 0 0;width:100%}
 .mstrip{flex-shrink:0;min-height:62px}.mbar,.thism{flex-shrink:0}
+.sidecal{display:none}
+@media (min-width:900px){
+  nav.tabs .sidecal{display:block;margin-top:14px;padding-top:14px;border-top:2px solid var(--brand-soft)}
+  nav.tabs.mgrhide .sidecal{display:none}
+  nav.tabs .sidecal button.sc{display:flex;flex-direction:row;justify-content:center;align-items:center;gap:0;min-height:0;padding:0;border:0;background:none;color:var(--ink,#0B1230);font:inherit;font-size:13px;border-radius:8px;cursor:pointer;position:relative}
+  nav.tabs .sidecal button.sc:hover{background:var(--brand-soft)}
+  .sidecal .scy{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .sidecal .scy b{font-size:17px}
+  .sidecal .scy button.sc{width:34px;height:34px;font-size:20px;background:var(--brand-soft)}
+  .sidecal .scm{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+  nav.tabs .sidecal .scm button.sc{height:34px;font-weight:600}
+  nav.tabs .sidecal button.sc.on{background:var(--brand);color:#fff}
+  nav.tabs .sidecal button.sc.now:not(.on){box-shadow:inset 0 0 0 2px var(--mark)}
+  nav.tabs .sidecal .scm button.sc.has::after{content:"";position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--mark)}
+  nav.tabs .sidecal .scm button.sc.on.has::after{background:#fff}
+  .sidecal .scn{margin:14px 0 6px;font-weight:700;font-size:14px;text-align:center}
+  .sidecal .scd{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .sidecal .wd{text-align:center;font-size:11px;color:var(--muted);padding-bottom:2px}
+  nav.tabs .sidecal .scd button.sc{height:29px}
+  nav.tabs .sidecal .scd button.sc.off{color:var(--muted);opacity:.6}
+  nav.tabs .sidecal .scd button.sc.aw{background:#FBE9B5}
+  nav.tabs .sidecal .scd button.sc.tr{font-weight:700;background:var(--brand-soft)}
+  nav.tabs .sidecal .scd button.sc.td{box-shadow:inset 0 0 0 2px var(--brand)}
+  nav.tabs .sidecal button.sc.tdy{width:100%;height:36px;margin-top:10px;border:1.5px solid var(--brand);color:var(--brand);font-weight:600}
+}
+@media (min-width:900px){nav.tabs>button,nav.tabs>button.desk{min-height:42px;font-size:15px}nav.tabs{gap:2px;padding-top:10px}nav.tabs .sidecal{margin-top:8px;padding-top:10px}.sidecal .scn{margin:10px 0 4px}nav.tabs .sidecal .scd button.sc{height:27px}nav.tabs .sidecal .scm button.sc{height:30px}.sidecal .scy button.sc{height:30px}}
 </style>
 </head>
 <body>
@@ -362,7 +388,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='21 Dec 2026, 11.20pm';
+var APP_VER='21 Dec 2026, 11.40pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -443,6 +469,7 @@ function fixSettings(){
 }
 function gotoMonth(ym){
   if(dedupeIds())saveSoon();
+  VIEW.calY=null;
   M=CACHE[ym]||(CACHE[ym]=newMonth(ym));
   M.trips=M.trips||[];M.receipts=M.receipts||[];M.dismissed=M.dismissed||{};M.odos=M.odos||{};
   SUB=null;render();loadSub();
@@ -545,6 +572,27 @@ function ckText(c){
 }
 
 /* ---------- views ---------- */
+function sideCal(){
+  var y=VIEW.calY||M.ym.slice(0,4),now=todayIso(),nowYm=now.slice(0,7);
+  var h='<div class="sidecal" role="group" aria-label="Calendar"><div class="scy"><button class="sc" data-act="calYear" data-d="-1" aria-label="Previous year">‹</button><b>'+y+'</b><button class="sc" data-act="calYear" data-d="1" aria-label="Next year">›</button></div><div class="scm">';
+  for(var i=1;i<=12;i++){
+    var ym=y+'-'+pad(i),c=CACHE[ym],has=!!(c&&((c.trips||[]).length||(c.receipts||[]).length));
+    h+='<button class="sc'+(ym===M.ym?' on':'')+(ym===nowYm?' now':'')+(has?' has':'')+'" data-act="gotoM" data-ym="'+ym+'"'+(ym===M.ym?' aria-current="true"':'')+'>'+MONTH_NAMES[i-1].slice(0,3)+'</button>';
+  }
+  h+='</div><div class="scn">'+mlabel(M.ym)+'</div><div class="scd">';
+  DOW.forEach(function(d){h+='<span class="wd">'+d.slice(0,1)+'</span>';});
+  var first=new Date(+M.ym.slice(0,4),+M.ym.slice(5)-1,1).getDay(),lead=(first+6)%7;
+  for(var k=0;k<lead;k++)h+='<span></span>';
+  for(var d=1;d<=daysIn(M.ym);d++){
+    var iso=M.ym+'-'+pad(d),di=dayInfo(iso),cls='sc';
+    if(hasTrip(iso))cls+=' tr';
+    if(di.t==='away')cls+=' aw';else if(di.t!=='d')cls+=' off';
+    if(iso===now)cls+=' td';
+    h+='<button class="'+cls+'" data-act="day" data-d="'+iso+'" aria-label="'+dlabel(iso)+'">'+d+'</button>';
+  }
+  h+='</div><button class="sc tdy" data-act="gotoM" data-ym="'+nowYm+'">Go to this month</button></div>';
+  return h;
+}
 function monthBar(){
   var now=todayIso().slice(0,7),y=M.ym.slice(0,4),h='<div class="mbar"><button data-act="prevM" aria-label="Previous month">‹</button><b>'+mlabel(M.ym)+'</b><button data-act="nextM" aria-label="Next month">›</button></div>';
   h+='<div class="mstrip" id="mstrip" role="group" aria-label="Jump to a month in '+y+'">';
@@ -966,7 +1014,7 @@ function render(){
     var isM=x[0]==='mgr',cur=isM?VIEW.mode==='mgr':(VIEW.mode!=='mgr'&&VIEW.tab===x[0]);
     t+='<button'+(x[2]?' class="'+x[2]+'"':'')+' data-act="'+(isM?'mgr':'tab')+'" data-t="'+x[0]+'"'+(cur?' aria-current="page"':'')+'>'+ico(x[0])+x[1]+(x[0]==='month'&&n?'<span class="badge" aria-label="'+n+' to check">'+n+'</span>':'')+'</button>';
   });
-  $('tabs').innerHTML=t;$('tabs').classList.toggle('mgrhide',VIEW.mode==='mgr');
+  $('tabs').innerHTML=t+sideCal();$('tabs').classList.toggle('mgrhide',VIEW.mode==='mgr');
   var av=actV(),c=calc();
   if(VIEW.mode==='mgr'){$('vchip').innerHTML='<span class="vn">Manager</span>';}
   else $('vchip').innerHTML='<span class="vn">'+esc(av.name)+'</span> <b>'+(c.rate>0?Math.round(c.rate*100)+'p':'no rate')+'</b>';
@@ -1675,6 +1723,7 @@ function syncRc(){
 function removeEntry(list,id){Object.keys(CACHE).forEach(function(k){var a=CACHE[k][list],n=a.length;CACHE[k][list]=a.filter(function(x){return x.id!==id;});if(CACHE[k][list].length!==n)touch(k);});}
 function act(a,d,el){
   if(a==='tab'){VIEW.tab=d.t;VIEW.mode='';commit();$('main').scrollTop=0;}
+  else if(a==='calYear'){VIEW.calY=String(+(VIEW.calY||M.ym.slice(0,4))+(+d.d));render();}
   else if(a==='gotoM'){flush();gotoMonth(d.ym);$('main').scrollTop=0;}
   else if(a==='prevM'||a==='nextM'){flush();gotoMonth(addMonth(M.ym,a==='prevM'?-1:1));$('main').scrollTop=0;}
   else if(a==='settings')sheetSettings();

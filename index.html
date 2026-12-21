@@ -277,6 +277,18 @@ body{font-feature-settings:'cv11','ss03';letter-spacing:-.005em}
 .card h2,.tile b,.logo,.mbar b,.hero .who,.sheet h2,.day,.vchip b{letter-spacing:-.015em;font-weight:700}
 .tile b{font-size:19px}.card h2{font-size:19px}.hero .big{letter-spacing:-.03em}
 .num,.dt .n,.item .amt{font-variant-numeric:tabular-nums}
+
+.mstrip{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mstrip::-webkit-scrollbar{display:none}
+.mstrip button{flex:1 0 auto;min-width:54px;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-family:var(--disp);font-size:14px;font-weight:600}
+.mstrip button i{display:block;width:6px;height:6px;border-radius:50%;background:transparent}
+.mstrip button.has i{background:var(--brand)}
+.mstrip button.now{border-color:var(--mark);box-shadow:0 0 0 2px rgba(57,242,107,.45)}
+.mstrip button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.mstrip button.on i{background:#fff}
+.mstrip button.on.has i,.mstrip button.on i{background:#fff}
+.thism{margin:6px 0 0;width:100%}
+.mstrip{flex-shrink:0;min-height:62px}.mbar,.thism{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -350,7 +362,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='21 Dec 2026, 9.30pm';
+var APP_VER='21 Dec 2026, 10.00pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -520,7 +532,17 @@ function ckText(c){
 }
 
 /* ---------- views ---------- */
-function monthBar(){return '<div class="mbar"><button data-act="prevM" aria-label="Previous month">‹</button><b>'+mlabel(M.ym)+'</b><button data-act="nextM" aria-label="Next month">›</button></div>';}
+function monthBar(){
+  var now=todayIso().slice(0,7),y=M.ym.slice(0,4),h='<div class="mbar"><button data-act="prevM" aria-label="Previous month">‹</button><b>'+mlabel(M.ym)+'</b><button data-act="nextM" aria-label="Next month">›</button></div>';
+  h+='<div class="mstrip" id="mstrip" role="group" aria-label="Jump to a month in '+y+'">';
+  for(var i=1;i<=12;i++){
+    var ym=y+'-'+pad(i),c=CACHE[ym],has=!!(c&&((c.trips||[]).length||(c.receipts||[]).length));
+    h+='<button class="'+(ym===M.ym?'on ':'')+(ym===now?'now ':'')+(has?'has':'')+'" data-act="gotoM" data-ym="'+ym+'"'+(ym===M.ym?' aria-current="true"':'')+'><span>'+MONTH_NAMES[i-1].slice(0,3)+'</span><i aria-hidden="true"></i></button>';
+  }
+  h+='</div>';
+  if(M.ym!==now)h+='<button class="btn ghost sm thism" data-act="gotoM" data-ym="'+now+'">Back to this month ('+MONTH_NAMES[+now.slice(5)-1]+')</button>';
+  return h;
+}
 function subBanner(){
   if(!SUB)return '';
   if(SUB.status==='approved')return '<div class="status good">Approved'+(SUB.decidedAt?' on '+dlabel(SUB.decidedAt.slice(0,10)):'')+'. Nothing more to do.</div>';
@@ -924,6 +946,7 @@ function render(){
   m.innerHTML=VIEW.mode==='mgr'?vMgr():({month:vMonth,trips:vTrips,receipts:vReceipts,fuel:vFuel,report:vReport,review:vReview,year:vYear})[VIEW.tab]();
   m.scrollTop=(render.last===key)?st:0;render.last=key;
   if($('rcCatSel'))catUI($('rcCatSel').value);
+  var ms=$('mstrip'),mo=ms&&ms.querySelector('.on');if(ms&&mo)ms.scrollLeft=mo.offsetLeft-ms.clientWidth/2+mo.clientWidth/2;
   var n=checks().length,T=[['month','Home'],['trips','Trips'],['receipts','Expenses'],['fuel','Fuel'],['report','Report'],['review','Month-end review','desk']],t='';
   if(isManager())T.push(['mgr','Manager','desk']);
   T.forEach(function(x){
@@ -1560,6 +1583,7 @@ function syncRc(){
 function removeEntry(list,id){Object.keys(CACHE).forEach(function(k){var a=CACHE[k][list],n=a.length;CACHE[k][list]=a.filter(function(x){return x.id!==id;});if(CACHE[k][list].length!==n)touch(k);});}
 function act(a,d,el){
   if(a==='tab'){VIEW.tab=d.t;VIEW.mode='';commit();$('main').scrollTop=0;}
+  else if(a==='gotoM'){flush();gotoMonth(d.ym);$('main').scrollTop=0;}
   else if(a==='prevM'||a==='nextM'){flush();gotoMonth(addMonth(M.ym,a==='prevM'?-1:1));$('main').scrollTop=0;}
   else if(a==='settings')sheetSettings();
   else if(a==='saveSettings'){readSettings();closeSheet();commit();}

@@ -311,11 +311,11 @@ var MANAGER_EMAILS=['roswell36.mg@gmail.com'];
 var LIMIT=10000;
 var RATES={2025:[0.45,0.25],2026:[0.55,0.25]};   /* HMRC car and van, tax year starting 6 April of that year */
 var VEH={
-  company:{name:'Company car',short:'Company car',note:'Your employer pays for the car. Log business and personal miles, and add fuel receipts with litres.'},
-  car:{name:'Own car or van',short:'Car or van',note:'HMRC rate: 55p a mile for the first 10,000 business miles in the tax year, then 25p. Fuel is included.'},
+  company:{name:'Allowance car (company fuel card)',short:'Allowance car',note:'Your own car. Your employer pays a monthly allowance and fuel on a fuel card. Log business and personal miles, and add fuel receipts with litres. Nothing is claimed for mileage.'},
+  car:{name:'Own car, mileage paid by employer',short:'Car or van',note:'Only if your employer pays you a mileage rate. HMRC rate: 55p a mile for the first 10,000 business miles in the tax year, then 25p. Fuel is included, so do not add fuel card receipts.'},
   moto:{name:'Motorcycle',short:'Motorbike',note:'24p a mile. No 10,000 mile switch.'},
   bike:{name:'Bicycle',short:'Bicycle',note:'20p a mile. No 10,000 mile switch.'},
-  hire:{name:'Hire car',short:'Hire car',note:'Your employer pays for the hire. Log miles and add fuel receipts with litres. Check your employer policy.'}
+  hire:{name:'Hire or courtesy car',short:'Hire car',note:'Your employer pays for the hire, or the garage lends the car. Log miles and add fuel receipts with litres. Nothing is claimed for mileage.'}
 };
 /* England and Wales bank holidays. Scotland and Northern Ireland differ. */
 var BH=['2026-01-01','2026-04-03','2026-04-06','2026-05-04','2026-05-25','2026-08-31','2026-12-25','2026-12-28','2027-01-01','2027-03-26','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28'];
@@ -350,12 +350,12 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='21 Dec 2026, 9.00pm';
+var APP_VER='21 Dec 2026, 9.30pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
 function nid(){nidc=(nidc+1)%10;return Date.now()*10+nidc;}
-function newSettings(){return {v:1,name:'',region:1,market:'',homePostcode:'',reg:'',engine:'',fuelType:'Petrol',vehicles:[{id:1,type:'company',name:'Company car',reg:''}],active:1,week:['d','d','d','d','d','x','x'],absences:[],standing:[{id:'home',label:'Home Use',amount:18,enabled:true}],ytdOpen:{},since:'',setup:false};}
+function newSettings(){return {v:1,name:'',region:1,market:'',homePostcode:'',reg:'',engine:'',fuelType:'Petrol',vehicles:[{id:1,type:'company',name:'My car',reg:''}],active:1,week:['d','d','d','d','d','x','x'],absences:[],standing:[{id:'home',label:'Home Use',amount:18,enabled:true}],ytdOpen:{},since:'',setup:false};}
 function newMonth(ym){return {ym:ym,trips:[],receipts:[],dismissed:{},odoStart:'',odos:{}};}
 
 /* ---------- helpers ---------- */
@@ -912,7 +912,7 @@ function vYear(){
   h+='</tbody><tfoot><tr><td>Total</td><td class="n">'+mi(D.T.biz)+'</td><td class="n">'+mi(D.T.per)+'</td><td class="n">'+gbp(D.T.exp)+'</td>'+(showClaim?'<td class="n">'+gbp(D.T.claim)+'</td>':'')+'<td class="n">'+gbp(D.T.fuel)+'</td></tr></tfoot></table></div>';
   var vk=Object.keys(D.VT);
   if(vk.length>1){h+='<h2 class="day" style="margin:14px 0 6px">By vehicle</h2><div class="lines">';vk.forEach(function(k){var q=D.VT[k];h+='<div class="ln"><span>'+esc(q.name)+(q.reg?'<br><span class="small muted">'+esc(q.reg)+'</span>':'')+'</span><span class="num" style="text-align:right">'+mi(q.biz)+' business<br>'+mi(q.per)+' personal</span></div>';});h+='</div>';}
-  h+='<p class="note" style="margin:10px 0 0">Total miles '+mi(D.T.biz+D.T.per)+'. Fuel on the company card: '+mi(D.T.lit)+' litres, not claimed back.'+(priced()?'':' No mileage is claimed for a company car.')+'</p>';
+  h+='<p class="note" style="margin:10px 0 0">Total miles '+mi(D.T.biz+D.T.per)+'. Fuel on the company card: '+mi(D.T.lit)+' litres, not claimed back.'+(priced()?'':' No mileage is claimed. Your car allowance covers the vehicle.')+'</p>';
   h+='<button class="btn block" data-act="yearXls" style="margin-top:12px">Download as Excel</button></section>';
   return h;
 }
@@ -961,7 +961,7 @@ function sheetSetup(){
     +'<div class="row"><div class="field grow"><label for="suReg">Registration</label><input id="suReg" autocapitalize="characters" value="'+esc(v.reg||'')+'"></div><div class="field grow"><label for="suEng">Engine size, cc</label><input id="suEng" inputmode="numeric" value="'+esc(v.engine||'')+'"></div></div>'
     +'<div class="field"><label for="suFuel">Fuel</label><select id="suFuel">'+fuelOpts(v.fuelType||'Petrol')+'</select></div>'
     +'<div class="field"><label for="suOdo">Odometer reading at the start of this month</label><input id="suOdo" type="number" inputmode="decimal" min="0" placeholder="Optional now, needed for the mileage log"></div>'
-    +'<div class="field"><label for="suYtd">Own car only: business miles since 6 April before today</label><input id="suYtd" type="number" inputmode="decimal" min="0" placeholder="Leave blank if you drive a company car"></div>'
+    +'<div class="field"><label for="suYtd">Only if your employer pays mileage: business miles since 6 April before today</label><input id="suYtd" type="number" inputmode="decimal" min="0" placeholder="Leave blank if you are on a car allowance"></div>'
     +'<p class="err" id="suErr" role="alert"></p><button class="btn block" data-act="saveSetup">Start</button><button class="btn ghost block" data-act="signOutNow">Not me? Sign out and finish later</button>');
 }
 function readProfile(pre){
@@ -1491,7 +1491,7 @@ function yearExcel(){
   ws.getCell('A1').value='Year-end mileage and expenses, tax year '+tyl;ws.getCell('A1').font={bold:true,size:14};
   ws.getCell('A2').value=(P.name||'')+'   6 April '+ty+' to 5 April '+(ty+1);
   var hasCo=P.vehicles.some(function(v){return v.type==='company'||v.type==='hire';});
-  if(hasCo)ws.getCell('A3').value='Company car: covered by the company car allowance. Fuel is on the company fuel card. No mileage is claimed from the company.';
+  if(hasCo)ws.getCell('A3').value='Car allowance covers the vehicle. Fuel is on the company fuel card. No mileage is claimed from the company.';
   var hdr=['Month','Business miles','Personal miles','Expenses claimed (£)'];if(pr)hdr.push('Mileage claim (£)');hdr.push('Fuel on company card (£)','Fuel litres');
   var hr=ws.getRow(5);hdr.forEach(function(x,i){var c=hr.getCell(i+1);c.value=x;c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1450FF'}};});
   var r0=6;

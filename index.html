@@ -315,6 +315,32 @@ body{font-feature-settings:'cv11','ss03';letter-spacing:-.005em}
   nav.tabs .sidecal button.sc.tdy{width:100%;height:36px;margin-top:10px;border:1.5px solid var(--brand);color:var(--brand);font-weight:600}
 }
 @media (min-width:900px){nav.tabs>button,nav.tabs>button.desk{min-height:42px;font-size:15px}nav.tabs{gap:2px;padding-top:10px}nav.tabs .sidecal{margin-top:8px;padding-top:10px}.sidecal .scn{margin:10px 0 4px}nav.tabs .sidecal .scd button.sc{height:27px}nav.tabs .sidecal .scm button.sc{height:30px}.sidecal .scy button.sc{height:30px}}
+/* darker text for tablets, light theme only */
+@media (prefers-color-scheme:light),(prefers-color-scheme:no-preference){:root{--ink:#06121A;--muted:#27363E}}
+:root[data-theme="light"]{--ink:#06121A;--muted:#27363E}
+.field input::placeholder,.field textarea::placeholder{color:#3F4E57;opacity:1}
+.field input,.field select,.field textarea{border-color:#8196D6;color:var(--ink)}
+.field label,.lab{color:#1B2A32;font-weight:700}
+.note,.small{font-size:14px}
+.eyebrow{font-weight:700}
+.cal .c.fut{opacity:.75}
+.btn[disabled]{opacity:.7}
+nav.tabs .sidecal .scd button.sc.off{opacity:.85;color:#3B4A53}
+.sidecal .wd{color:#27363E;font-weight:600}
+nav.tabs button{color:#27363E}
+nav.tabs button[aria-current="page"]{color:var(--brand)}
+/* 22 Dec: centred button, odometer and check button in the blue bar */
+.thism{width:auto;align-self:center;display:flex;justify-content:center;margin:6px auto 0;padding-left:22px;padding-right:22px}
+.herorow{display:flex;flex-wrap:wrap;gap:14px 24px;justify-content:space-between;align-items:flex-start}
+.heroleft{flex:1 1 260px;min-width:0}
+.heroodo{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:220px;margin-left:auto}
+.odobox{border:1.5px solid rgba(255,255,255,.45);border-radius:12px;padding:8px 12px;font-size:14px}
+.odobox .vn{font-weight:700;display:block;margin-bottom:2px}
+.odobox div{display:flex;justify-content:space-between;gap:16px}
+.odobox b{font-size:17px}
+.anombtn{min-height:44px;border:0;border-radius:12px;background:#FFF0D1;color:#5C3000;font:inherit;font-weight:700;padding:8px 14px;cursor:pointer}
+@media (min-width:900px){.mbar.monthnav,.mstrip{display:none}}
+@media (max-width:600px){.heroodo{flex:1 1 100%}}
 </style>
 </head>
 <body>
@@ -388,7 +414,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='21 Dec 2026, 11.40pm';
+var APP_VER='22 Dec 2026, 8.30pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -539,14 +565,38 @@ function usedVehicles(){
   P.vehicles.forEach(function(v){if(v.id!==main.id&&has[v.id])ids.push(v);});
   return ids;
 }
-function odoStartEff(){
-  if(M.odoStart!==''&&M.odoStart!=null&&!isNaN(parseFloat(M.odoStart)))return parseFloat(M.odoStart);
-  var prev=CACHE[addMonth(M.ym,-1)];
-  if(prev&&prev.odoStart!==''&&prev.odoStart!=null&&!isNaN(parseFloat(prev.odoStart))){
-    var mv=mainVeh().id,tot=prev.trips.reduce(function(s,t){return vehById(t.vid).id===mv?s+t.miles:s;},0);
-    return Math.round((parseFloat(prev.odoStart)+tot)*10)/10;
-  }
-  return null;
+function hasOdo(m){return !!m&&m.odoStart!==''&&m.odoStart!=null&&!isNaN(parseFloat(m.odoStart));}
+/* start reading worked out from the last month that has one typed in */
+function odoCarried(ym){
+  var keys=Object.keys(CACHE).sort().filter(function(k){return k<ym&&hasOdo(CACHE[k]);});
+  if(!keys.length)return null;
+  var from=keys[keys.length-1],mv=mainVeh().id,tot=parseFloat(CACHE[from].odoStart);
+  Object.keys(CACHE).forEach(function(k){if(k>=from&&k<ym)(CACHE[k].trips||[]).forEach(function(t){if(vehById(t.vid).id===mv)tot+=t.miles;});});
+  return Math.round(tot*10)/10;
+}
+function odoStartEff(){return hasOdo(M)?parseFloat(M.odoStart):odoCarried(M.ym);}
+function odoGap(){
+  if(!hasOdo(M)||M.dismissed.odogap)return null;
+  var was=odoCarried(M.ym),now=parseFloat(M.odoStart);
+  if(was===null||Math.abs(now-was)<=0.5)return null;
+  return {k:'odogap',was:was,now:now};
+}
+function anomalies(){var g=odoGap();return (g?[g]:[]).concat(checks());}
+function anomHtml(){
+  var a=anomalies();
+  return '<h2>'+(a.length?a.length+' to check, '+mlabel(M.ym):'All clear, '+mlabel(M.ym))+'</h2>'+a.map(checkHtml).join('')+'<button class="btn ghost block" data-act="close">Close</button>';
+}
+function odoBoxes(){
+  var main=mainVeh(),end=M.ym<todayIso().slice(0,7)?'End':'End so far',list=usedVehicles();
+  if(!list.some(function(v){return v.id===main.id;}))list.unshift(main);
+  return list.map(function(v){
+    var vm=vehMiles(M,v.id),used=vm.biz+vm.per,os=M.odos&&M.odos[v.id];
+    var st=v.id===main.id?odoStartEff():((os==null||os==='')?null:Number(os));
+    var h='<div class="odobox"><span class="vn">'+esc(v.name)+'</span>';
+    if(st===null)h+=(v.id===main.id?'<div><span>Odometer</span><b>not set</b></div>':'')+'<div><span>Miles used</span><b class="num">'+mi(used)+'</b></div>';
+    else h+='<div><span>Start</span><b class="num">'+mi(st)+'</b></div><div><span>'+end+'</span><b class="num">'+mi(st+used)+'</b></div>';
+    return h+'</div>';
+  }).join('');
 }
 function checks(){
   var out=[],g=gapDays();
@@ -594,14 +644,14 @@ function sideCal(){
   return h;
 }
 function monthBar(){
-  var now=todayIso().slice(0,7),y=M.ym.slice(0,4),h='<div class="mbar"><button data-act="prevM" aria-label="Previous month">‹</button><b>'+mlabel(M.ym)+'</b><button data-act="nextM" aria-label="Next month">›</button></div>';
+  var now=todayIso().slice(0,7),y=M.ym.slice(0,4),h='<div class="mbar monthnav"><button data-act="prevM" aria-label="Previous month">‹</button><b>'+mlabel(M.ym)+'</b><button data-act="nextM" aria-label="Next month">›</button></div>';
   h+='<div class="mstrip" id="mstrip" role="group" aria-label="Jump to a month in '+y+'">';
   for(var i=1;i<=12;i++){
     var ym=y+'-'+pad(i),c=CACHE[ym],has=!!(c&&((c.trips||[]).length||(c.receipts||[]).length));
     h+='<button class="'+(ym===M.ym?'on ':'')+(ym===now?'now ':'')+(has?'has':'')+'" data-act="gotoM" data-ym="'+ym+'"'+(ym===M.ym?' aria-current="true"':'')+'><span>'+MONTH_NAMES[i-1].slice(0,3)+'</span><i aria-hidden="true"></i></button>';
   }
   h+='</div>';
-  if(M.ym!==now)h+='<button class="btn ghost sm thism" data-act="gotoM" data-ym="'+now+'">Back to this month ('+MONTH_NAMES[+now.slice(5)-1]+')</button>';
+  if(M.ym!==now)h+='<button class="btn ghost sm thism" data-act="gotoM" data-ym="'+now+'">Back to this month, '+MONTH_NAMES[+now.slice(5)-1]+'</button>';
   return h;
 }
 function subBanner(){
@@ -614,9 +664,11 @@ function priced(){return P.vehicles.some(function(v){return v.type==='car'||v.ty
 function vMonth(){
   var c=calc(),av=actV(),ck=checks(),h=monthBar(),hasCar=P.vehicles.some(function(x){return x.type==='car';});
   h+=subBanner();
-  h+='<section class="hero">'+(P.name?'<p class="who">'+esc(P.name)+'</p>':'')+'<p class="eyebrow">'+mlabel(M.ym)+(priced()?' claim so far':' expenses so far')+'</p><p class="big num">'+gbp(priced()?c.total:c.exp)+'</p>'
+  var an=anomalies();
+  h+='<section class="hero"><div class="herorow"><div class="heroleft">'+(P.name?'<p class="who">'+esc(P.name)+'</p>':'')+'<p class="eyebrow">'+mlabel(M.ym)+(priced()?' claim so far':' expenses so far')+'</p><p class="big num">'+gbp(priced()?c.total:c.exp)+'</p>'
     +'<p class="sub">'+mi(c.biz)+' business miles · '+mi(c.per)+' personal'+(priced()?' · '+gbp(c.claim)+' mileage':'')+' · '+gbp(c.exp)+' expenses</p>'
-    +'<span class="rate num">'+esc(av.name)+': '+(c.rate>0?Math.round(c.rate*100)+'p a mile now':((av.type==='company'||av.type==='hire')?'covered by your allowance, no mileage claim':'no mileage rate'))+'</span></section>';
+    +'<span class="rate num">'+esc(av.name)+': '+(c.rate>0?Math.round(c.rate*100)+'p a mile now':((av.type==='company'||av.type==='hire')?'covered by your allowance, no mileage claim':'no mileage rate'))+'</span></div>'
+    +'<div class="heroodo">'+odoBoxes()+(an.length?'<button class="anombtn" data-act="anom">&#9888; '+an.length+' to check: look</button>':'')+'</div></div></section>';
   var fz=M.receipts.filter(function(r){return r.cat==='Fuel';}),ft=0,fl=0;fz.forEach(function(r){ft+=r.amount;fl+=(r.litres||0);});
   var xs=M.receipts.filter(function(r){return r.cat!=='Fuel';}),sst=SUB?({submitted:'Sent to manager',approved:'Approved',returned:'Sent back to you'}[SUB.status]||'Not sent'):'Not sent yet';
   function tile(t,ic,name,line,cls){return '<button class="tile'+(cls?' '+cls:'')+'" data-act="tab" data-t="'+t+'">'+ico(ic)+'<b>'+name+'</b><span>'+line+'</span></button>';}
@@ -632,9 +684,9 @@ function vMonth(){
       +'<div class="mk" style="left:'+mk+'%"><span>10,000</span></div></div>'
       +'<p class="small" style="margin:0 0 4px">'+msg+'</p><p class="note">'+mi(c.ytd)+' business miles so far in the tax year (6 April to 5 April) in your own cars and vans. Other vehicles do not count.</p></section>';
   }
-  h+='<h2 class="day" style="margin-top:4px">'+(ck.length?ck.length+' to check before month end':'Checks')+'</h2>';
-  if(!ck.length)h+='<div class="ok">All clear. Your month pack is ready to build.</div>';
-  ck.forEach(function(x){h+=checkHtml(x);});
+  h+='<h2 class="day" style="margin-top:4px">'+(an.length?an.length+' to check before month end':'Checks')+'</h2>';
+  if(!an.length)h+='<div class="ok">All clear. Your month pack is ready to build.</div>';
+  an.forEach(function(x){h+=checkHtml(x);});
   h+=vAway();
   h+='<section class="card"><h2>Year-end report</h2><p class="small muted" style="margin:0 0 10px">Business and personal miles and expenses for the tax year, month by month, for your accountant.</p><button class="btn ghost block" data-act="tab" data-t="year">Open the year-end report</button></section>';
   h+='<section class="card"><h2>Month-end pack</h2><p class="small muted" style="margin:0 0 10px">Your mileage log, expenses sheet and receipt photos, on your company templates.</p><button class="btn block" data-act="tab" data-t="report">'+(ck.length?'See the pack':'Build the pack')+'</button></section>';
@@ -696,6 +748,10 @@ function checkHtml(x){
   }else if(x.k==='photo'){
     h+='<p><strong>'+esc(x.r.cat)+' '+gbp(x.r.amount)+' has no receipt photo.</strong> Your employer will ask for one.'+(x.r.cat==='Tolls and charges'?' For a toll, a screenshot of the payment email works.':'')+'</p>'
       +'<div class="row wrap"><button class="btn sm" data-act="addPhoto" data-id="'+x.r.id+'">Add photo</button><button class="btn ghost sm" data-act="keep" data-key="ph'+x.r.id+'">No receipt exists</button></div>';
+  }else if(x.k==='odogap'){
+    var diff=Math.round((x.now-x.was)*10)/10;
+    h+='<p><strong>Odometer does not follow on: '+mi(Math.abs(diff))+' miles '+(diff>0?'not logged':'too many logged')+'.</strong> Earlier months work out at '+mi(x.was)+', but this month starts at '+mi(x.now)+'.</p>'
+      +'<div class="row wrap"><button class="btn sm" data-act="odo">Change start reading</button><button class="btn ghost sm" data-act="keep" data-key="odogap">Keep as it is</button></div>';
   }else if(x.k==='odo'){
     h+='<p><strong>Add your odometer reading from the start of the month.</strong> The mileage template needs it. Next month it carries over by itself.</p>'
       +'<div class="row wrap"><button class="btn sm" data-act="odo">Add reading</button><button class="btn ghost sm" data-act="keep" data-key="odo">Skip this month</button></div>';
@@ -1008,13 +1064,14 @@ function render(){
   m.scrollTop=(render.last===key)?st:0;render.last=key;
   if($('rcCatSel'))catUI($('rcCatSel').value);
   var ms=$('mstrip'),mo=ms&&ms.querySelector('.on');if(ms&&mo)ms.scrollLeft=mo.offsetLeft-ms.clientWidth/2+mo.clientWidth/2;
-  var n=checks().length,T=[['month','Home'],['trips','Trips'],['receipts','Expenses'],['fuel','Fuel'],['report','Report'],['review','Month-end review','desk']],t='';
+  var n=anomalies().length,T=[['month','Home'],['trips','Trips'],['receipts','Expenses'],['fuel','Fuel'],['report','Report'],['review','Month-end review','desk']],t='';
   if(isManager())T.push(['mgr','Manager','desk']);
   T.forEach(function(x){
     var isM=x[0]==='mgr',cur=isM?VIEW.mode==='mgr':(VIEW.mode!=='mgr'&&VIEW.tab===x[0]);
     t+='<button'+(x[2]?' class="'+x[2]+'"':'')+' data-act="'+(isM?'mgr':'tab')+'" data-t="'+x[0]+'"'+(cur?' aria-current="page"':'')+'>'+ico(x[0])+x[1]+(x[0]==='month'&&n?'<span class="badge" aria-label="'+n+' to check">'+n+'</span>':'')+'</button>';
   });
   $('tabs').innerHTML=t+sideCal();$('tabs').classList.toggle('mgrhide',VIEW.mode==='mgr');
+  if(anomOpen&&$('sheet').classList.contains('open'))$('panel').innerHTML=anomHtml();
   var av=actV(),c=calc();
   if(VIEW.mode==='mgr'){$('vchip').innerHTML='<span class="vn">Manager</span>';}
   else $('vchip').innerHTML='<span class="vn">'+esc(av.name)+'</span> <b>'+(c.rate>0?Math.round(c.rate*100)+'p':'no rate')+'</b>';
@@ -1022,7 +1079,8 @@ function render(){
 
 /* ---------- sheets ---------- */
 var sheetLocked=false;
-function openSheet(html){$('panel').innerHTML=html;$('sheet').classList.add('open');$('panel').scrollTop=0;}
+var anomOpen=false;
+function openSheet(html){anomOpen=false;$('panel').innerHTML=html;$('sheet').classList.add('open');$('panel').scrollTop=0;}
 function closeSheet(){if(sheetLocked)return;$('sheet').classList.remove('open');rc=null;}
 function vehSel(id,cur){
   if(P.vehicles.length<2)return '';
@@ -1842,6 +1900,7 @@ function act(a,d,el){
     placeEntry('receipts',{id:nid(),date:$('tlDate').value||todayIso(),supplier:ts,amount:ta,cat:'Tolls and charges',desc:'',noreceipt:false,claim:!tp,vid:($('tlVeh')?+$('tlVeh').value:P.active),litres:0,invoice:'',photo:false,url:''},null);
     closeSheet();VIEW.tab='receipts';commit();toast(tp?'Saved as not claimed':'Toll saved');
   }
+  else if(a==='anom'){openSheet(anomHtml());anomOpen=true;}
   else if(a==='odo')sheetOdo(d.id?+d.id:null);
   else if(a==='saveOdo'){var ov=parseFloat($('odoIn').value);
     if(d.id){M.odos=M.odos||{};if(ov>=0)M.odos[+d.id]=ov;else delete M.odos[+d.id];closeSheet();commit();toast('Saved');}

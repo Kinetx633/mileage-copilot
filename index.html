@@ -414,7 +414,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='22 Dec 2026, 8.30pm';
+var APP_VER='22 Dec 2026, 9.10pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -702,7 +702,7 @@ function sheetDay(iso){
   else if(gap)h+='<div class="check" style="margin:0"><p><strong>No trips logged.</strong> Were you away, or did you forget a trip?</p></div>';
   if(ts.length){
     h+='<div class="lab">Trips on this day</div>';
-    ts.forEach(function(t){h+='<div class="item"><div class="l1"><b>'+esc(t.from)+' → '+esc(t.to)+'</b><span class="amt">'+mi(t.miles)+'</span></div><div class="row wrap"><span class="small muted grow">'+(t.kind==='b'?'Business':'Personal')+' · '+esc(t.purpose||'')+'</span><button class="btn ghost sm" data-act="editTrip" data-id="'+t.id+'">Edit</button></div></div>';});
+    ts.forEach(function(t){h+='<div class="item"><div class="l1"><b>'+esc(t.from)+' → '+esc(t.to)+'</b><span class="amt">'+mi(t.miles)+'</span></div><div class="row wrap"><span class="small muted grow">'+(t.kind==='b'?'Business':'Personal')+' · '+esc(t.purpose||'')+(t.note?'<br>Note: '+esc(t.note):'')+'</span><button class="btn ghost sm" data-act="editTrip" data-id="'+t.id+'">Edit</button></div></div>';});
   }
   var rs=M.receipts.filter(function(r){return r.date===iso;});
   if(rs.length){
@@ -775,7 +775,7 @@ function vTrips(){
     days[d].forEach(function(t){
       var biz=t.kind==='b',pr=biz&&otherRate(vehOf(t).type)>0||biz&&vehOf(t).type==='car';
       h+='<div class="item"><div class="l1"><b>'+esc(t.from)+' → '+esc(t.to)+'</b><span class="amt">'+(pr?gbp(c.byTrip[t.id]||0):'')+'</span></div>'
-        +'<div class="row wrap"><span class="small muted grow">'+mi(t.miles)+' miles · '+esc(t.purpose)+(P.vehicles.length>1?' · '+esc(vehOf(t).name):'')+'</span>'
+        +'<div class="row wrap"><span class="small muted grow">'+mi(t.miles)+' miles · '+esc(t.purpose)+(P.vehicles.length>1?' · '+esc(vehOf(t).name):'')+(t.note?'<br>Note: '+esc(t.note):'')+'</span>'
         +'<span class="seg" role="group" aria-label="Trip type"><button data-act="kind" data-id="'+t.id+'" data-k="b" aria-pressed="'+biz+'">Business</button><button data-act="kind" data-id="'+t.id+'" data-k="p" aria-pressed="'+!biz+'">Personal</button></span>'
         +'<button class="btn ghost sm" data-act="editTrip" data-id="'+t.id+'" aria-label="Edit trip to '+esc(t.to)+'">Edit</button></div></div>';
     });
@@ -866,7 +866,7 @@ function vReview(){
     if(ts.length){
       ts.forEach(function(t,i){
         if(t.kind==='b')bz+=t.miles;else pr+=t.miles;
-        rows+='<tr><td>'+(i?'':'<b>'+dl+'</b>')+'</td><td>'+esc(t.from)+' → '+esc(t.to)+(t.visited?'<br><span class="small muted">Postcode '+esc(t.visited)+'</span>':'')+'</td><td>'+esc(t.purpose||'')+'</td><td class="n">'+(t.kind==='b'?mi(t.miles):'')+'</td><td class="n">'+(t.kind==='b'?'':mi(t.miles))+'</td><td>'+esc(vehById(t.vid).name)+'</td><td><button class="btn ghost sm" data-act="editTrip" data-id="'+t.id+'">Edit</button></td></tr>';
+        rows+='<tr><td>'+(i?'':'<b>'+dl+'</b>')+'</td><td>'+esc(t.from)+' → '+esc(t.to)+(t.visited?'<br><span class="small muted">Postcode '+esc(t.visited)+'</span>':'')+(t.note?'<br><span class="small muted">Note: '+esc(t.note)+'</span>':'')+'</td><td>'+esc(t.purpose||'')+'</td><td class="n">'+(t.kind==='b'?mi(t.miles):'')+'</td><td class="n">'+(t.kind==='b'?'':mi(t.miles))+'</td><td>'+esc(vehById(t.vid).name)+'</td><td><button class="btn ghost sm" data-act="editTrip" data-id="'+t.id+'">Edit</button></td></tr>';
       });
     }else if(info.t==='x')rows+='<tr class="mute"><td>'+dl+'</td><td colspan="6">Not a working day</td></tr>';
     else if(info.t==='away'||info.t==='office')rows+='<tr class="away"><td>'+dl+'</td><td colspan="6">'+(info.type||info.l)+'</td></tr>';
@@ -1111,7 +1111,7 @@ function readProfile(pre){
 }
 function sheetTrip(date,pre,id){
   pre=pre||{};var ed=id?M.trips.filter(function(x){return x.id===+id;})[0]:null;
-  if(ed)pre={from:ed.from,to:ed.to,visited:ed.visited||'',miles:ed.miles,purpose:ed.purpose,vid:ed.vid,kind:ed.kind};
+  if(ed)pre={from:ed.from,to:ed.to,visited:ed.visited||'',note:ed.note||'',miles:ed.miles,purpose:ed.purpose,vid:ed.vid,kind:ed.kind};
   var h='<h2>'+(ed?'Edit trip':'Add a trip')+'</h2>',rj=recentJourneys();
   if(rj.length&&!ed){h+='<div class="lab">Your usual journeys</div><div class="opts">';rj.forEach(function(j,i){h+='<button class="chipbtn" data-act="journey" data-i="'+i+'">'+esc(j.from)+' → '+esc(j.to.split(',')[0])+'</button>';});h+='</div>';}
   h+='<div class="field"><label for="tDate">Date</label><input id="tDate" type="date" value="'+(ed?ed.date:(date||todayIso()))+'"></div>'
@@ -1121,6 +1121,7 @@ function sheetTrip(date,pre,id){
     +'<div class="row"><button class="btn ghost sm" data-act="swap">Swap for the return</button></div>'
     +'<div class="field"><label for="tMiles">Miles</label><input id="tMiles" type="number" inputmode="decimal" step="0.1" min="0" value="'+(pre.miles||'')+'"></div>'
     +'<div class="field"><label for="tPurpose">Reason</label><select id="tPurpose">'+PURPOSES.map(function(p){return '<option'+(pre.purpose===p?' selected':'')+'>'+p+'</option>';}).join('')+'</select></div>'
+    +'<div class="field"><label for="tNote">Add a note, optional</label><input id="tNote" maxlength="200" value="'+esc(pre.note||'')+'" placeholder="Stays in the app, not on your exports"></div>'
     +vehSel('tVeh',pre.vid)+'<div class="lab">Trip type</div><div class="opts"><label class="opt"><input type="radio" name="tKind" value="b"'+(pre.kind!=='p'?' checked':'')+'><span>Business</span></label><label class="opt"><input type="radio" name="tKind" value="p"'+(pre.kind==='p'?' checked':'')+'><span>Personal</span></label></div>'
     +'<p class="err" id="tErr" role="alert"></p>'
     +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button>'+(ed?'<button class="btn ghost" data-act="delTrip" data-id="'+ed.id+'">Delete</button>':'')+'<button class="btn grow" data-act="saveTrip" data-id="'+(ed?ed.id:'')+'">Save trip</button></div>';
@@ -1828,7 +1829,7 @@ function act(a,d,el){
   else if(a==='saveTrip'){
     var from=$('tFrom').value.trim(),to=$('tTo').value.trim(),m=parseFloat($('tMiles').value),date=$('tDate').value||todayIso();
     if(!to||!(m>0)){$('tErr').textContent='Add where you went and how many miles.';return;}
-    var rec={id:d.id?+d.id:nid(),date:date,from:from||P.homePostcode||'Home',to:to,visited:$('tVis').value.trim(),miles:m,purpose:$('tPurpose').value,kind:document.querySelector('input[name=tKind]:checked').value,vid:($('tVeh')?+$('tVeh').value:P.active)};
+    var rec={id:d.id?+d.id:nid(),date:date,from:from||P.homePostcode||'Home',to:to,visited:$('tVis').value.trim(),note:$('tNote').value.trim(),miles:m,purpose:$('tPurpose').value,kind:document.querySelector('input[name=tKind]:checked').value,vid:($('tVeh')?+$('tVeh').value:P.active)};
     placeEntry('trips',rec,d.id?+d.id:null);closeSheet();VIEW.tab='trips';commit();
     toast(ymOf(date)!==M.ym?'Saved to '+mlabel(ymOf(date))+', where that date belongs':'Trip saved');
   }

@@ -347,9 +347,9 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
   nav.tabs .sidecal .scy button.sc{color:#06121A}}
 /* the blue summary bar keeps white text in dark mode too */
 .hero{color:#fff}
-/* Cancel and Save trip stay pinned to the bottom of the trip window, however small the screen */
+/* Cancel and Save trip stay pinned to the top of the trip window, however small the screen */
 .sheet .panel>*{flex-shrink:0}
-.sheet .panel .savebar{position:sticky;bottom:-22px;z-index:2;margin:0 -16px -22px;padding:8px 16px 14px;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 12px rgba(0,0,0,.08)}
+.sheet .panel .savebar{position:sticky;top:-16px;z-index:2;margin:0 -16px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 6px 12px rgba(0,0,0,.08)}
 .savebar .err:empty{display:none}
 </style>
 </head>
@@ -424,7 +424,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='23 Dec 2026, 12.15pm';
+var APP_VER='23 Dec 2026, 12.45pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -1123,18 +1123,18 @@ function sheetTrip(date,pre,id){
   pre=pre||{};var ed=id?M.trips.filter(function(x){return x.id===+id;})[0]:null;
   if(ed)pre={from:ed.from,to:ed.to,visited:ed.visited||'',note:ed.note||'',miles:ed.miles,purpose:ed.purpose,vid:ed.vid,kind:ed.kind};
   var h='<h2>'+(ed?'Edit trip':'Add a trip')+'</h2>',rj=recentJourneys();
+  h+='<div class="savebar"><p class="err" id="tErr" role="alert"></p>'
+    +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button>'+(ed?'<button class="btn ghost" data-act="delTrip" data-id="'+ed.id+'">Delete</button>':'')+'<button class="btn grow" data-act="saveTrip" data-id="'+(ed?ed.id:'')+'">Save trip</button></div></div>';
   if(rj.length&&!ed){h+='<div class="lab">Your usual journeys</div><div class="opts">';rj.forEach(function(j,i){h+='<button class="chipbtn" data-act="journey" data-i="'+i+'">'+esc(j.from)+' → '+esc(j.to.split(',')[0])+'</button>';});h+='</div>';}
   h+='<div class="field"><label for="tDate">Date</label><input id="tDate" type="date" value="'+(ed?ed.date:(date||todayIso()))+'"></div>'
-    +'<div class="field"><label for="tFrom">From</label><input id="tFrom" value="'+esc(pre.from||P.homePostcode||'Home')+'"></div>'
-    +'<div class="field"><label for="tTo">To</label><input id="tTo" value="'+esc(pre.to||'')+'" placeholder="Where did you go?"></div>'
-    +'<div class="field"><label for="tVis">Postcodes visited, optional</label><input id="tVis" value="'+esc(pre.visited||'')+'" placeholder="Goes in the Postcodes Visited column"></div>'
+    +'<div class="field"><label for="tFrom">From</label><input id="tFrom" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore value="'+esc(pre.from||P.homePostcode||'Home')+'"></div>'
+    +'<div class="field"><label for="tTo">To</label><input id="tTo" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore value="'+esc(pre.to||'')+'" placeholder="Where did you go?"></div>'
+    +'<div class="field"><label for="tVis">Postcodes visited, optional</label><input id="tVis" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore value="'+esc(pre.visited||'')+'" placeholder="Goes in the Postcodes Visited column"></div>'
     +'<div class="row"><button class="btn ghost sm" data-act="swap">Swap for the return</button></div>'
-    +'<div class="field"><label for="tMiles">Miles</label><input id="tMiles" type="number" inputmode="decimal" step="0.1" min="0" value="'+(pre.miles||'')+'"></div>'
+    +'<div class="field"><label for="tMiles">Miles</label><input id="tMiles" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore type="number" inputmode="decimal" step="0.1" min="0" value="'+(pre.miles||'')+'"></div>'
     +'<div class="field"><label for="tPurpose">Reason</label><select id="tPurpose">'+PURPOSES.map(function(p){return '<option'+(pre.purpose===p?' selected':'')+'>'+p+'</option>';}).join('')+'</select></div>'
-    +'<div class="field"><label for="tNote">Add a note, optional</label><input id="tNote" maxlength="200" value="'+esc(pre.note||'')+'" placeholder="Stays in the app, not on your exports"></div>'
-    +vehSel('tVeh',pre.vid)+'<div class="lab">Trip type</div><div class="opts"><label class="opt"><input type="radio" name="tKind" value="b"'+(pre.kind!=='p'?' checked':'')+'><span>Business</span></label><label class="opt"><input type="radio" name="tKind" value="p"'+(pre.kind==='p'?' checked':'')+'><span>Personal</span></label></div>'
-    +'<div class="savebar"><p class="err" id="tErr" role="alert"></p>'
-    +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button>'+(ed?'<button class="btn ghost" data-act="delTrip" data-id="'+ed.id+'">Delete</button>':'')+'<button class="btn grow" data-act="saveTrip" data-id="'+(ed?ed.id:'')+'">Save trip</button></div></div>';
+    +'<div class="field"><label for="tNote">Add a note, optional</label><input id="tNote" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore maxlength="200" value="'+esc(pre.note||'')+'" placeholder="Stays in the app, not on your exports"></div>'
+    +vehSel('tVeh',pre.vid)+'<div class="lab">Trip type</div><div class="opts"><label class="opt"><input type="radio" name="tKind" value="b"'+(pre.kind!=='p'?' checked':'')+'><span>Business</span></label><label class="opt"><input type="radio" name="tKind" value="p"'+(pre.kind==='p'?' checked':'')+'><span>Personal</span></label></div>';
   openSheet(h);
 }
 function sheetReceipt(){

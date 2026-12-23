@@ -341,6 +341,16 @@ nav.tabs button[aria-current="page"]{color:var(--brand)}
 .anombtn{min-height:44px;border:0;border-radius:12px;background:#FFF0D1;color:#5C3000;font:inherit;font-weight:700;padding:8px 14px;cursor:pointer}
 @media (min-width:900px){.mbar.monthnav,.mstrip{display:none}}
 @media (max-width:600px){.heroodo{flex:1 1 100%}}
+/* the side menu is always white, so its text is always dark, even when the device is in dark mode */
+@media (min-width:900px){nav.tabs,nav.tabs.mgrhide{--ink:#06121A;--muted:#27363E;--brand:#1450FF;--brand-soft:#DCE6FF;color:#06121A}
+  nav.tabs .sidecal .scd button.sc.off{opacity:1;color:#27363E}
+  nav.tabs .sidecal .scy button.sc{color:#06121A}}
+/* the blue summary bar keeps white text in dark mode too */
+.hero{color:#fff}
+/* Cancel and Save trip stay pinned to the bottom of the trip window, however small the screen */
+.sheet .panel>*{flex-shrink:0}
+.sheet .panel .savebar{position:sticky;bottom:-22px;z-index:2;margin:0 -16px -22px;padding:8px 16px 14px;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 12px rgba(0,0,0,.08)}
+.savebar .err:empty{display:none}
 </style>
 </head>
 <body>
@@ -414,7 +424,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='22 Dec 2026, 9.10pm';
+var APP_VER='23 Dec 2026, 12.15pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -1123,8 +1133,8 @@ function sheetTrip(date,pre,id){
     +'<div class="field"><label for="tPurpose">Reason</label><select id="tPurpose">'+PURPOSES.map(function(p){return '<option'+(pre.purpose===p?' selected':'')+'>'+p+'</option>';}).join('')+'</select></div>'
     +'<div class="field"><label for="tNote">Add a note, optional</label><input id="tNote" maxlength="200" value="'+esc(pre.note||'')+'" placeholder="Stays in the app, not on your exports"></div>'
     +vehSel('tVeh',pre.vid)+'<div class="lab">Trip type</div><div class="opts"><label class="opt"><input type="radio" name="tKind" value="b"'+(pre.kind!=='p'?' checked':'')+'><span>Business</span></label><label class="opt"><input type="radio" name="tKind" value="p"'+(pre.kind==='p'?' checked':'')+'><span>Personal</span></label></div>'
-    +'<p class="err" id="tErr" role="alert"></p>'
-    +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button>'+(ed?'<button class="btn ghost" data-act="delTrip" data-id="'+ed.id+'">Delete</button>':'')+'<button class="btn grow" data-act="saveTrip" data-id="'+(ed?ed.id:'')+'">Save trip</button></div>';
+    +'<div class="savebar"><p class="err" id="tErr" role="alert"></p>'
+    +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button>'+(ed?'<button class="btn ghost" data-act="delTrip" data-id="'+ed.id+'">Delete</button>':'')+'<button class="btn grow" data-act="saveTrip" data-id="'+(ed?ed.id:'')+'">Save trip</button></div></div>';
   openSheet(h);
 }
 function sheetReceipt(){
